@@ -119,7 +119,8 @@ enum PktType : uint8_t {
 void drawFrame(int x, int y, int w, int h, const char* title) {
   display.drawRect(x, y, w, h, SSD1306_WHITE);
   if (title) {
-    display.setCursor(x + 2, y - 1);
+    // Заголовок рамки - рисуем над рамкой
+    display.setCursor(x + 2, y - 8);
     display.setTextSize(1);
     display.print(title);
   }
@@ -135,11 +136,11 @@ void drawProgressBar(int x, int y, int width, int value, int max, const char* la
     display.fillRect(x + 1, y + 1, fillWidth, 6, SSD1306_WHITE);
   }
 
-  // Подпись
-  display.setCursor(x, y - 9);
+  // Подпись (справа от прогресс-бара)
+  display.setCursor(x + width + 4, y + 1);
   display.setTextSize(1);
   if (label) {
-    display.printf("%s: %d/%d", label, value, max);
+    display.printf("%d/%d", value, max);
   } else {
     display.printf("%d/%d", value, max);
   }
@@ -167,8 +168,8 @@ void updateDisplay() {
   switch (displayMode) {
     case 0: { // Улучшенная основная информация
       // Заголовок с рамкой
-      drawFrame(0, 8, 128, 10, "AETHER MESH v3.2");
-      display.setCursor(0, 20);
+      drawFrame(0, 12, 128, 8, "AETHER MESH v3.2");
+      display.setCursor(0, 24);
 
       // Node info
       display.print("Node: ");
@@ -181,8 +182,8 @@ void updateDisplay() {
 
       // WiFi clients с прогресс-баром
       int clients = WiFi.softAPgetStationNum();
-      drawProgressBar(0, 40, 100, clients, 10, "WiFi");
-      display.setCursor(104, 40);
+      drawProgressBar(0, 44, 100, clients, 10, "WiFi");
+      display.setCursor(104, 44);
       display.printf("%d", clients);
 
       // Radio status
@@ -195,21 +196,21 @@ void updateDisplay() {
     }
 
     case 1: { // Улучшенная статистика сети
-      drawFrame(0, 0, 128, 12, "NETWORK STATS");
-
-      display.setCursor(0, 15);
-      display.printf("TX: %s", formatNumber(stats.txPackets).c_str());
-      display.setCursor(64, 15);
-      display.printf("RX: %s", formatNumber(stats.rxPackets).c_str());
+      drawFrame(0, 10, 128, 12, "NETWORK STATS");
 
       display.setCursor(0, 25);
-      display.printf("CRC: %s", formatNumber(stats.crcErrors).c_str());
+      display.printf("TX: %s", formatNumber(stats.txPackets).c_str());
       display.setCursor(64, 25);
+      display.printf("RX: %s", formatNumber(stats.rxPackets).c_str());
+
+      display.setCursor(0, 35);
+      display.printf("CRC: %s", formatNumber(stats.crcErrors).c_str());
+      display.setCursor(64, 35);
       display.printf("WS: %d", stats.wsClients);
 
       // LoRa параметры
-      drawFrame(0, 35, 128, 25, "LORA CONFIG");
-      display.setCursor(0, 48);
+      drawFrame(0, 45, 128, 19, "LORA CONFIG");
+      display.setCursor(0, 58);
       display.printf("Freq: %.1fMHz", lcfg.freq);
       display.setCursor(64, 48);
       display.printf("SF: %d", lcfg.sf);
@@ -223,23 +224,23 @@ void updateDisplay() {
     }
 
     case 2: { // Улучшенная системная информация
-      drawFrame(0, 0, 128, 12, "SYSTEM INFO");
+      drawFrame(0, 8, 128, 10, "SYSTEM INFO");
 
       // Memory usage с прогресс-баром
       int freeHeap = ESP.getFreeHeap() / 1024;
       int totalHeap = ESP.getHeapSize() / 1024;
       int usedPercent = ((totalHeap - freeHeap) * 100) / totalHeap;
 
-      display.setCursor(0, 15);
+      display.setCursor(0, 22);
       display.printf("MEM: %d/%dKB", freeHeap, totalHeap);
-      drawProgressBar(0, 25, 100, usedPercent, 100, NULL);
+      drawProgressBar(0, 32, 100, usedPercent, 100, NULL);
 
       // Uptime
       uint32_t uptime = millis() / 1000;
       uint32_t hours = uptime / 3600;
       uint32_t minutes = (uptime % 3600) / 60;
 
-      display.setCursor(0, 40);
+      display.setCursor(0, 48);
       if (hours > 0) {
         display.printf("UP: %dh %dm", hours, minutes);
       } else {
@@ -247,11 +248,11 @@ void updateDisplay() {
       }
 
       // Temperature
-      display.setCursor(64, 40);
+      display.setCursor(64, 48);
       display.printf("TEMP: %.1fC", temperatureRead());
 
       // Battery voltage (если есть)
-      display.setCursor(0, 55);
+      display.setCursor(0, 58);
       float battery = analogRead(1) * 3.3 / 4095 * 2;
       if (battery > 2.5 && battery < 4.5) { // Разумный диапазон
         display.printf("BAT: %.2fV", battery);
@@ -263,7 +264,7 @@ void updateDisplay() {
     }
 
     case 3: { // Режим уведомлений
-      drawFrame(0, 0, 128, 12, "NOTIFICATIONS");
+      drawFrame(0, 10, 128, 8, "NOTIFICATIONS");
 
       if (notificationCount == 0) {
         display.setCursor(20, 25);
@@ -271,8 +272,8 @@ void updateDisplay() {
         display.setCursor(15, 40);
         display.print("All systems OK");
       } else {
-        for (int i = 0; i < notificationCount && i < 3; i++) {
-          display.setCursor(0, 15 + i * 12);
+        for (int i = 0; i < notificationCount && i < 4; i++) {
+          display.setCursor(0, 22 + i * 10);
 
           // Иконка приоритета
           switch (notifications[i].priority) {
@@ -285,9 +286,9 @@ void updateDisplay() {
           display.printf(" %s", notifications[i].message);
         }
 
-        if (notificationCount > 3) {
-          display.setCursor(0, 55);
-          display.printf("+%d more", notificationCount - 3);
+        if (notificationCount > 4) {
+          display.setCursor(0, 58);
+          display.printf("+%d more", notificationCount - 4);
         }
       }
 
