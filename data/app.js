@@ -1073,7 +1073,12 @@ function updateNetworkStatus(id, rssi, snr) {
   if(!db.network[id]) db.network[id] = {rssi:0, snr:0};
   db.network[id].rssi = rssi;
   db.network[id].snr = snr;
+
+  // Update last RSSI for header indicator
+  window.lastRSSI = rssi;
+
   renderNetwork();
+  updateHeaderIndicators();
 }
 
 async function renderProfile() {
@@ -1250,6 +1255,29 @@ function updateNodeDisplay() {
     if (ws.readyState === 1) ws.send(new Uint8Array([TYPE.HEARTBEAT]));
   };
 
+// Header actions
+if (byId('refresh-btn')) {
+  byId('refresh-btn').onclick = async () => {
+    showNotification('🔄 Обновление данных...', 'info');
+
+    try {
+      // Refresh stats
+      await refreshStats();
+
+      // Refresh system info if system tab is active
+      const systemTab = byId('tab-system');
+      if (systemTab && systemTab.classList.contains('active')) {
+        await refreshSystemInfo();
+      }
+
+      showNotification('✅ Данные обновлены', 'success');
+    } catch (e) {
+      console.error('Refresh error:', e);
+      showNotification('❌ Ошибка обновления', 'error');
+    }
+  };
+}
+
 // --- Settings actions ---
 byId('apply-config').onclick = applyConfig;
 byId('refresh-stats').onclick = refreshStats;
@@ -1257,6 +1285,261 @@ byId('send-heartbeat').onclick = () => {
   const pkt = new Uint8Array([TYPE.HEARTBEAT]);
   if (ws.readyState===1) ws.send(pkt);
 };
+
+// --- System actions ---
+byId('clear-data').onclick = async () => {
+  if (!confirm('⚠️ Вы уверены? Это удалит все настройки устройства и перезагрузит его!')) return;
+
+  try {
+    showNotification('🗑️ Очистка данных устройства...', 'info');
+
+    // Clear logs first
+    try {
+      await fetch('/api/logs/clear', { method: 'POST' });
+    } catch (e) {
+      console.log('Logs clear error (non-critical):', e);
+    }
+
+    const response = await fetch('/api/clear', { method: 'POST' });
+    if (response.ok) {
+      const data = await response.json();
+      showNotification('✅ Команда очистки отправлена, устройство перезагружается...', 'success');
+
+      // Clear local browser data as well
+      try {
+        if (idb) {
+          await idb.clear('chats');
+          await idb.clear('avatars');
+        }
+        if (cacheAPI) {
+          await cacheAPI.delete(CACHE_NAME);
+        }
+        if (webSQL) {
+          webSQL.transaction(tx => {
+            tx.executeSql('DELETE FROM chats');
+            tx.executeSql('DELETE FROM avatars');
+          });
+        }
+        db.chats = {};
+        db.contacts = {};
+        db.groups = {};
+        db.me = { name: 'User', avatarStorage: null };
+        updateChatList();
+        updateContactsList();
+      } catch (e) {
+        console.log('Local data clear error (non-critical):', e);
+      }
+
+      // Disconnect WebSocket
+      if (ws && ws.readyState === 1) {
+        ws.close();
+      }
+    } else {
+      showNotification('❌ Ошибка очистки данных', 'error');
+    }
+  } catch (e) {
+    console.error('Clear data error:', e);
+    showNotification('❌ Ошибка соединения', 'error');
+  }
+};
+
+byId('restart-device').onclick = async () => {
+  if (!confirm('🔄 Перезагрузить устройство?')) return;
+
+  try {
+    showNotification('🔄 Перезагрузка устройства...', 'info');
+    const response = await fetch('/api/restart', { method: 'POST' });
+
+    if (response.ok) {
+      showNotification('✅ Команда перезагрузки отправлена', 'success');
+      // Disconnect WebSocket
+      if (ws && ws.readyState === 1) {
+        ws.close();
+      }
+    } else {
+      showNotification('❌ Ошибка перезагрузки', 'error');
+    }
+  } catch (e) {
+    console.error('Restart error:', e);
+    showNotification('❌ Ошибка соединения', 'error');
+  }
+};
+
+// System info refresh
+async function refreshSystemInfo() {
+  try {
+    const response = await fetch('/api/system');
+    if (response.ok) {
+      const data = await response.json();
+      byId('system-heap').textContent = `${data.freeHeap}KB / ${data.totalHeap}KB`;
+      byId('system-uptime').textContent = formatUptime(data.uptime);
+      byId('system-temp').textContent = `${data.temperature}°C`;
+    }
+  } catch (e) {
+    console.error('System info error:', e);
+  }
+}
+
+function formatUptime(seconds) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (hours > 0) {
+    return `${hours}ч ${minutes}м`;
+  }
+  return `${minutes}м`;
+}
+
+// Header indicators update
+async function updateHeaderIndicators() {
+  try {
+    // Get system info for temperature and battery
+    const systemResponse = await fetch('/api/system');
+    if (systemResponse.ok) {
+      const systemData = await systemResponse.json();
+      byId('temperature').querySelector('.indicator-value').textContent = `${systemData.temperature}°C`;
+
+    // Update battery status (show only if available)
+    const batteryElement = byId('battery-status');
+    const batteryValueElement = batteryElement.querySelector('.indicator-value');
+
+    if (systemData.battery !== null && systemData.battery > 0) {
+      batteryValueElement.textContent = `${systemData.battery.toFixed(2)}V`;
+      batteryElement.style.display = 'flex';
+    } else {
+      batteryElement.style.display = 'none';
+    }
+    }
+
+    // Get stats for WiFi clients
+    const statsResponse = await fetch('/api/stats');
+    if (statsResponse.ok) {
+      const statsData = await statsResponse.json();
+      byId('wifi-clients').querySelector('.indicator-value').textContent = statsData.ws || 0;
+    }
+
+    // Get LoRa signal strength (RSSI) - updated via WebSocket
+    const loraSignalElement = byId('lora-signal').querySelector('.indicator-value');
+    if (window.lastRSSI !== undefined) {
+      loraSignalElement.textContent = `-${Math.abs(window.lastRSSI)}`;
+    } else {
+      loraSignalElement.textContent = '--';
+    }
+
+  } catch (e) {
+    console.error('Header indicators update error:', e);
+  }
+}
+
+// Interface settings
+const INTERFACE_SETTINGS_KEY = 'aethermesh_interface_settings';
+
+function loadInterfaceSettings() {
+  try {
+    const settings = JSON.parse(localStorage.getItem(INTERFACE_SETTINGS_KEY)) || {
+      showLoraSignal: true,
+      showWifiClients: true,
+      showBattery: true,
+      showTemperature: true
+    };
+
+    byId('show-lora-signal').checked = settings.showLoraSignal;
+    byId('show-wifi-clients').checked = settings.showWifiClients;
+    byId('show-battery').checked = settings.showBattery;
+    byId('show-temperature').checked = settings.showTemperature;
+
+    applyInterfaceSettings(settings);
+    return settings;
+  } catch (e) {
+    console.error('Load interface settings error:', e);
+    return null;
+  }
+}
+
+function saveInterfaceSettings() {
+  try {
+    const settings = {
+      showLoraSignal: byId('show-lora-signal').checked,
+      showWifiClients: byId('show-wifi-clients').checked,
+      showBattery: byId('show-battery').checked,
+      showTemperature: byId('show-temperature').checked
+    };
+
+    localStorage.setItem(INTERFACE_SETTINGS_KEY, JSON.stringify(settings));
+    applyInterfaceSettings(settings);
+
+    showStatus('interface-status', '✅ Настройки сохранены', 'success');
+    return true;
+  } catch (e) {
+    console.error('Save interface settings error:', e);
+    showStatus('interface-status', '❌ Ошибка сохранения', 'error');
+    return false;
+  }
+}
+
+function applyInterfaceSettings(settings) {
+  const indicators = {
+    'lora-signal': settings.showLoraSignal,
+    'wifi-clients': settings.showWifiClients,
+    'battery-status': settings.showBattery,
+    'temperature': settings.showTemperature
+  };
+
+  Object.entries(indicators).forEach(([id, show]) => {
+    const element = byId(id);
+    if (element) {
+      element.style.display = show ? 'flex' : 'none';
+    }
+  });
+}
+
+function resetInterfaceSettings() {
+  localStorage.removeItem(INTERFACE_SETTINGS_KEY);
+
+  // Reset checkboxes
+  byId('show-lora-signal').checked = true;
+  byId('show-wifi-clients').checked = true;
+  byId('show-battery').checked = true;
+  byId('show-temperature').checked = true;
+
+  // Apply default settings
+  applyInterfaceSettings({
+    showLoraSignal: true,
+    showWifiClients: true,
+    showBattery: true,
+    showTemperature: true
+  });
+
+  showStatus('interface-status', '🔄 Настройки сброшены', 'info');
+}
+
+// Event listeners for interface settings
+byId('save-interface-settings').onclick = saveInterfaceSettings;
+byId('reset-interface-settings').onclick = resetInterfaceSettings;
+
+// Auto refresh header indicators every 5 seconds
+setInterval(updateHeaderIndicators, 5000);
+
+// Initial updates
+updateHeaderIndicators();
+loadInterfaceSettings();
+
+
+// Initialize system tab observer for system info updates
+let systemTabObserver = new MutationObserver((mutations) => {
+  mutations.forEach((mutation) => {
+    if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
+      const target = mutation.target;
+      if (target.id === 'tab-system' && target.classList.contains('active')) {
+        refreshSystemInfo();
+      }
+    }
+  });
+});
+
+if (byId('tab-system')) {
+  systemTabObserver.observe(byId('tab-system'), { attributes: true });
+}
+
 
   // OTA upload
   if (byId('ota-upload')) byId('ota-upload').onclick = async () => {
@@ -1283,6 +1566,38 @@ byId('send-heartbeat').onclick = () => {
       showOtaStatus('❌ Ошибка сети: ' + e.message, 'error');
     }
   };
+
+  // Modern notification system
+  function showNotification(message, type = 'info', duration = 3000) {
+    const notification = document.createElement('div');
+    notification.className = `notification ${type}`;
+    notification.innerHTML = `
+      <div class="notification-header">
+        <span class="notification-title">${type === 'success' ? '✅' : type === 'error' ? '❌' : type === 'warning' ? '⚠️' : 'ℹ️'}</span>
+      </div>
+      <div class="notification-message">${message}</div>
+      <button class="notification-close">&times;</button>
+    `;
+
+    document.body.appendChild(notification);
+
+    // Show with animation
+    setTimeout(() => notification.classList.add('show'), 10);
+
+    // Auto hide
+    const hideTimeout = setTimeout(() => hideNotification(notification), duration);
+
+    // Close button
+    notification.querySelector('.notification-close').onclick = () => {
+      clearTimeout(hideTimeout);
+      hideNotification(notification);
+    };
+
+    function hideNotification(el) {
+      el.classList.remove('show');
+      setTimeout(() => el.remove(), 300);
+    }
+  }
 
   function showOtaStatus(msg, type) {
     const el = byId('ota-status');

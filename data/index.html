@@ -21,7 +21,26 @@
           <span class="status safari-warning" id="safari-warning" style="display:none; color: #ffa500; font-size: 11px;">⚠️ Ограниченный режим</span>
         </div>
       </div>
+
+      <div class="header-indicators">
+        <div class="indicator" id="lora-signal" title="Сигнал LoRa">
+          <svg class="indicator-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M15.75 4.5a3 3 0 1 1 .825 2.066l-8.421 4.679a3.002 3.002 0 0 1 0 1.51l8.421 4.679a3 3 0 1 1-.729 1.31l-8.421-4.678a3 3 0 1 1 0-4.132l8.421-4.679a3 3 0 0 1-.096-.755Z" clip-rule="evenodd" /></svg> <span class="indicator-value">--</span>
+        </div>
+        <div class="indicator" id="wifi-clients" title="Клиенты WiFi">
+          <svg class="indicator-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 5c7.18 0 13 5.82 13 13M6 11a7 7 0 017 7m-6 0a1 1 0 11-2 0 1 1 0 012 0zm6 0a1 1 0 11-2 0 1 1 0 012 0zm6 0a1 1 0 11-2 0 1 1 0 012 0z"></path></svg> <span class="indicator-value">--</span>
+        </div>
+        <div class="indicator" id="battery-status" title="Батарея">
+          <svg class="indicator-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"></path></svg> <span class="indicator-value">--</span>
+        </div>
+        <div class="indicator" id="temperature" title="Температура">
+          <svg class="indicator-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg> <span class="indicator-value">--</span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <button id="refresh-btn" class="icon-btn" title="Обновить данные"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg></button>
       <div id="connection-dot"></div>
+      </div>
     </header>
 
     <!-- Chats View -->
@@ -68,22 +87,26 @@
     <main id="view-settings" class="view">
       <!-- Settings Tab Navigation -->
       <div class="settings-tabs">
-        <button class="settings-tab-btn active" data-tab="tab-profile">👤 Профиль</button>
-        <button class="settings-tab-btn" data-tab="tab-lora">📡 LoRa</button>
-        <button class="settings-tab-btn" data-tab="tab-stats">📊 Статистика</button>
-        <button class="settings-tab-btn" data-tab="tab-ota">🔄 Обновление</button>
+        <button class="settings-tab-btn active" data-tab="tab-profile"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.121 17.804A9 9 0 1112 21h0a9 9 0 01-6.879-3.196m6.879-12.804a3 3 0 100 6 3 3 0 000-6z"></path></svg> Профиль</button>
+        <button class="settings-tab-btn" data-tab="tab-lora"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> LoRa</button>
+        <button class="settings-tab-btn" data-tab="tab-stats"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg> Статистика</button>
+        <button class="settings-tab-btn" data-tab="tab-system"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path></svg> Система</button>
+        <button class="settings-tab-btn" data-tab="tab-interface"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zM21 5a2 2 0 00-2-2h-4a2 2 0 00-2 2v12a4 4 0 004 4h4a2 2 0 002-2V5z"></path></svg> Интерфейс</button>
+        <button class="settings-tab-btn" data-tab="tab-ota"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg> Обновление</button>
       </div>
 
       <!-- Profile Tab -->
       <div id="tab-profile" class="settings-tab active">
         <div class="settings-card">
-          <h3>👤 Ваш профиль</h3>
-          <div class="avatar-upload" id="my-avatar">📷</div>
+          <h3><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="section-icon"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.121 17.804A9 9 0 1112 21h0a9 9 0 01-6.879-3.196m6.879-12.804a3 3 0 100 6 3 3 0 000-6z"></path></svg> Профиль</h3>
+          <div class="avatar-upload" id="my-avatar"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg></div>
           <div class="form-row">
             <label>Никнейм</label>
             <input type="text" id="my-name" placeholder="Ваше имя" maxlength="32">
           </div>
-          <button id="save-profile" class="btn-primary">Сохранить профиль</button>
+          <div style="margin-top: 16px;">
+            <button id="save-profile" class="btn-secondary">Сохранить профиль</button>
+          </div>
           <div id="profile-status" style="margin-top: 8px; padding: 8px; border-radius: 6px; font-size: 12px; display: none;"></div>
         </div>
       </div>
@@ -91,7 +114,7 @@
       <!-- LoRa Tab -->
       <div id="tab-lora" class="settings-tab">
         <div class="settings-card">
-          <h3>📡 LoRa параметры</h3>
+          <h3><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="section-icon"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> Настройки LoRa</h3>
           <div class="form-row">
             <label>Частота (MHz)</label>
             <input id="cfg-freq" type="number" step="0.1" min="410" max="915" value="868.0">
@@ -116,7 +139,9 @@
             <label>Admin токен (защита)</label>
             <input id="cfg-token" type="text" placeholder="оставить пустым для отключения" maxlength="32">
           </div>
-          <button id="apply-config" class="btn-primary">Применить параметры</button>
+          <div style="margin-top: 16px;">
+            <button id="apply-config" class="btn-secondary">Применить параметры</button>
+          </div>
           <div id="config-status" style="margin-top: 8px; padding: 8px; border-radius: 6px; font-size: 12px; display: none;"></div>
         </div>
       </div>
@@ -124,7 +149,7 @@
       <!-- Statistics Tab -->
       <div id="tab-stats" class="settings-tab">
         <div class="settings-card">
-          <h3>📊 Статистика</h3>
+          <h3><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="section-icon"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg> Статистика</h3>
           <div id="stats-box">
             <div><span>TX пакетов</span><span id="stat-tx">0</span></div>
             <div><span>RX пакетов</span><span id="stat-rx">0</span></div>
@@ -133,8 +158,76 @@
             <div style="grid-column: 1/-1;"><span>NodeID</span><span id="stat-node">-</span></div>
           </div>
           <div style="display: flex; gap: 8px;">
-            <button id="refresh-stats" class="btn-secondary" style="flex:1;">🔄 Обновить</button>
-            <button id="send-heartbeat" class="btn-secondary" style="flex:1;">❤ Heartbeat</button>
+            <button id="refresh-stats" class="btn-secondary" style="flex:1;"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> Обновить</button>
+            <button id="send-heartbeat" class="btn-secondary" style="flex:1;"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg> Heartbeat</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- System Tab -->
+      <div id="tab-system" class="settings-tab">
+        <div class="settings-card">
+          <h3><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="section-icon"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path></svg> Система</h3>
+          <div class="system-actions">
+            <div style="margin-top: 16px;">
+              <button id="clear-data" class="btn-secondary">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg> Очистить все данные
+              </button>
+            </div>
+            <div class="system-info">
+              <div class="info-item">
+                <span class="label">Свободная память:</span>
+                <span id="system-heap">-</span>
+              </div>
+              <div class="info-item">
+                <span class="label">Время работы:</span>
+                <span id="system-uptime">-</span>
+              </div>
+              <div class="info-item">
+                <span class="label">Температура:</span>
+                <span id="system-temp">-</span>
+              </div>
+            </div>
+            <button id="restart-device" class="btn-secondary" style="margin-top: 12px;">
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> Перезагрузить устройство
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interface Tab -->
+      <div id="tab-interface" class="settings-tab">
+        <div class="settings-card">
+          <h3><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="section-icon"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zM21 5a2 2 0 00-2-2h-4a2 2 0 00-2 2v12a4 4 0 004 4h4a2 2 0 002-2V5z"></path></svg> Интерфейс</h3>
+          <div class="interface-settings">
+            <h4>Индикаторы в шапке</h4>
+            <div class="checkbox-group">
+              <label class="checkbox-item">
+                <input type="checkbox" id="show-lora-signal" checked>
+                <span class="checkmark"></span>
+                <svg class="checkbox-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M15.75 4.5a3 3 0 1 1 .825 2.066l-8.421 4.679a3.002 3.002 0 0 1 0 1.51l8.421 4.679a3 3 0 1 1-.729 1.31l-8.421-4.678a3 3 0 1 1 0-4.132l8.421-4.679a3 3 0 0 1-.096-.755Z" clip-rule="evenodd" /></svg> LoRa сигнал
+              </label>
+              <label class="checkbox-item">
+                <input type="checkbox" id="show-wifi-clients" checked>
+                <span class="checkmark"></span>
+                <svg class="checkbox-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 5c7.18 0 13 5.82 13 13M6 11a7 7 0 017 7m-6 0a1 1 0 11-2 0 1 1 0 012 0zm6 0a1 1 0 11-2 0 1 1 0 012 0zm6 0a1 1 0 11-2 0 1 1 0 012 0z"></path></svg> WiFi клиенты
+              </label>
+              <label class="checkbox-item">
+                <input type="checkbox" id="show-battery" checked>
+                <span class="checkmark"></span>
+                <svg class="checkbox-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"></path></svg> Батарея
+              </label>
+              <label class="checkbox-item">
+                <input type="checkbox" id="show-temperature" checked>
+                <span class="checkmark"></span>
+                <svg class="checkbox-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg> Температура
+              </label>
+            </div>
+            <div style="margin-top: 16px; display: flex; gap: 8px;">
+              <button id="save-interface-settings" class="btn-secondary" style="flex:1;"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> Сохранить</button>
+              <button id="reset-interface-settings" class="btn-secondary" style="flex:1;"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> Сбросить</button>
+            </div>
+            <div id="interface-status" style="margin-top: 8px; padding: 8px; border-radius: 6px; font-size: 12px; display: none;"></div>
           </div>
         </div>
       </div>
@@ -142,9 +235,9 @@
       <!-- OTA Tab -->
       <div id="tab-ota" class="settings-tab">
         <div class="settings-card">
-          <h3>🔄 Обновление прошивки (OTA)</h3>
-          <input type="file" id="ota-file" accept=".bin,.ino.bin" style="margin: 8px 0;">
-          <button id="ota-upload" class="btn-primary">Загрузить прошивку</button>
+          <h3><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="section-icon"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg> Обновление</h3>
+          <input type="file" id="ota-file" accept=".bin,.ino.bin" class="file-input-primary" style="margin: 8px 0;">
+          <button id="ota-upload" class="btn-secondary">Загрузить прошивку</button>
           <div id="ota-progress" style="margin-top: 8px; padding: 8px; border-radius: 6px; font-size: 12px; display: none;"></div>
           <div id="ota-status" style="margin-top: 8px; padding: 8px; border-radius: 6px; font-size: 12px; display: none;"></div>
         </div>
@@ -153,10 +246,10 @@
 
     <!-- Tab Navigation -->
     <nav class="tab-bar" id="main-nav">
-      <button class="tab-btn active" data-target="view-chats" title="Чаты">💬</button>
-      <button class="tab-btn" data-target="view-contacts" title="Контакты">👥</button>
-      <button class="tab-btn" data-target="view-network" title="Радар">📡</button>
-      <button class="tab-btn" data-target="view-settings" title="Параметры">⚙️</button>
+      <button class="tab-btn active" data-target="view-chats" title="Чаты"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg></button>
+      <button class="tab-btn" data-target="view-contacts" title="Контакты"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg></button>
+      <button class="tab-btn" data-target="view-network" title="Радар"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg></button>
+      <button class="tab-btn" data-target="view-settings" title="Параметры"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg></button>
     </nav>
 
     <!-- Hidden file input -->
@@ -174,7 +267,7 @@
         <div id="group-candidates-list"></div>
         <div class="modal-actions">
           <button onclick="closeModal('modal-group')" class="btn-secondary">Отмена</button>
-          <button id="confirm-create-group" class="btn-primary">Создать</button>
+          <button id="confirm-create-group" class="btn-primary-inverted">Создать</button>
         </div>
       </div>
     </div>
