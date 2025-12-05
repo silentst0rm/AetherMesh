@@ -41,12 +41,14 @@ Radio: OK    RSSI:-85
 
 ### 2. 📈 Network Statistics
 ```
-┌─ NETWORK STATS ─┐
-TX: 1.2K  RX: 856
-CRC: 23   WS: 3
-┌─ LORA CONFIG ─┐
-Freq: 868.1MHz SF:9
-BW: 125kHz PWR:22dBm
+NETWORK STATS
+┌────────────────┐
+TX: 1.2K   RX: 856
+CRC: 23    WS: 3
+LORA CONFIG
+┌────────────────┐
+Freq:868.1MHz SF:9
+BW:125kHz  PWR:22dBm
 ```
 
 ### 3. 🔧 System Information

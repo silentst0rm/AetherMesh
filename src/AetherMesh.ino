@@ -182,14 +182,14 @@ void updateDisplay() {
 
       // WiFi clients с прогресс-баром
       int clients = WiFi.softAPgetStationNum();
-      drawProgressBar(0, 44, 100, clients, 10, "WiFi");
-      display.setCursor(104, 44);
+      drawProgressBar(0, 40, 100, clients, 10, "WiFi");
+      display.setCursor(104, 40);
       display.printf("%d", clients);
 
       // Radio status
-      display.setCursor(0, 55);
+      display.setCursor(0, 50);
       display.print("Radio: OK");
-      display.setCursor(64, 55);
+      display.setCursor(64, 50);
       display.printf("RSSI: -%d", (int)random(50, 120)); // Заглушка для RSSI
 
       break;
@@ -210,15 +210,15 @@ void updateDisplay() {
       display.printf("WS: %d", stats.wsClients);
 
       // LoRa параметры
-      drawFrame(0, 44, 128, 22, "LORA CONFIG");
-      display.setCursor(0, 58);
+      drawFrame(0, 42, 128, 18, "LORA CONFIG");
+      display.setCursor(0, 52);
       display.printf("Freq:%.1fMHz", lcfg.freq);
-      display.setCursor(70, 58);
+      display.setCursor(70, 52);
       display.printf("SF:%d", lcfg.sf);
 
-      display.setCursor(0, 48);
+      display.setCursor(0, 60);
       display.printf("BW:%.0fkHz", lcfg.bw);
-      display.setCursor(70, 48);
+      display.setCursor(70, 60);
       display.printf("PWR:%ddBm", lcfg.power);
 
       break;
@@ -241,7 +241,7 @@ void updateDisplay() {
       uint32_t hours = uptime / 3600;
       uint32_t minutes = (uptime % 3600) / 60;
 
-      display.setCursor(0, 48);
+      display.setCursor(0, 44);
       if (hours > 0) {
         display.printf("UP: %dh %dm", hours, minutes);
       } else {
@@ -249,11 +249,11 @@ void updateDisplay() {
       }
 
       // Temperature
-      display.setCursor(64, 48);
+      display.setCursor(64, 44);
       display.printf("TEMP: %.1fC", temperatureRead());
 
       // Battery voltage (если есть)
-      display.setCursor(0, 58);
+      display.setCursor(0, 52);
       float battery = analogRead(1) * 3.3 / 4095 * 2;
       if (battery > 2.5 && battery < 4.5) { // Разумный диапазон
         display.printf("BAT: %.2fV", battery);
