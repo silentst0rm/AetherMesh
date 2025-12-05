@@ -115,36 +115,92 @@ enum PktType : uint8_t {
 
 // --- OLED Display Functions ---
 
-// Вспомогательные функции для улучшенного интерфейса
-void drawFrame(int x, int y, int w, int h, const char* title) {
-  display.drawRect(x, y, w, h, SSD1306_WHITE);
-  if (title) {
-    // Заголовок рамки - рисуем над рамкой
-    display.setCursor(x + 2, y - 8);
-    display.setTextSize(1);
-    display.print(title);
+// Вспомогательные функции для современного интерфейса "Вариант А"
+
+// Рисуем горизонтальную линию
+void drawHLine(int x1, int x2, int y) {
+  display.drawLine(x1, y, x2, y, SSD1306_WHITE);
+}
+
+// Рисуем вертикальную линию
+void drawVLine(int x, int y1, int y2) {
+  display.drawLine(x, y1, x, y2, SSD1306_WHITE);
+}
+
+// Рисуем иконку батареи
+void drawBatteryIcon(int x, int y, int level) {
+  // Корпус батареи
+  display.drawRect(x, y, 10, 6, SSD1306_WHITE);
+  // Пиптик
+  display.fillRect(x + 10, y + 2, 2, 4, SSD1306_WHITE);
+
+  // Уровень заряда (0-100)
+  int fillWidth = map(constrain(level, 0, 100), 0, 100, 0, 8);
+  if (fillWidth > 0) {
+    display.fillRect(x + 1, y + 1, fillWidth, 4, SSD1306_WHITE);
   }
 }
 
-void drawProgressBar(int x, int y, int width, int value, int max, const char* label) {
-  // Фон полосы
-  display.drawRect(x, y, width, 8, SSD1306_WHITE);
+// Рисуем пагинацию (точки)
+void drawPagination(int currentPage, int totalPages) {
+  int startX = 49; // Центр экрана минус половина ширины блока
+  int startY = 58;
+  int dotSpacing = 8;
+
+  for (int i = 0; i < totalPages; i++) {
+    int centerX = startX + i * dotSpacing;
+    if (i == currentPage) {
+      // Активная точка - закрашенный круг
+      display.fillCircle(centerX, startY + 2, 2, SSD1306_WHITE);
+    } else {
+      // Неактивная точка - окружность
+      display.drawCircle(centerX, startY + 2, 2, SSD1306_WHITE);
+    }
+  }
+}
+
+// Рисуем прогресс-бар
+void drawProgressBarModern(int x, int y, int width, int height, int value, int max) {
+  // Рамка
+  display.drawRect(x, y, width, height, SSD1306_WHITE);
 
   // Заполнение
   int fillWidth = map(constrain(value, 0, max), 0, max, 0, width - 2);
   if (fillWidth > 0) {
-    display.fillRect(x + 1, y + 1, fillWidth, 6, SSD1306_WHITE);
-  }
-
-  // Подпись (справа от прогресс-бара)
-  display.setCursor(x + width + 4, y + 1);
-  display.setTextSize(1);
-  if (label) {
-    display.printf("%d/%d", value, max);
-  } else {
-    display.printf("%d/%d", value, max);
+    display.fillRect(x + 1, y + 1, fillWidth, height - 2, SSD1306_WHITE);
   }
 }
+
+// Рисуем иконки для уведомлений
+void drawNotificationIcon(int x, int y, int type) {
+  switch (type) {
+    case 0: // Инфо [-]
+      display.fillRect(x + 1, y + 1, 4, 4, SSD1306_WHITE);
+      break;
+    case 1: // Внимание [!]
+      // Треугольник
+      display.drawLine(x + 3, y, x, y + 6, SSD1306_WHITE);
+      display.drawLine(x, y + 6, x + 6, y + 6, SSD1306_WHITE);
+      display.drawLine(x + 6, y + 6, x + 3, y, SSD1306_WHITE);
+      // Восклицательный знак
+      display.drawPixel(x + 3, y + 2, SSD1306_WHITE);
+      display.drawPixel(x + 3, y + 4, SSD1306_WHITE);
+      break;
+    case 2: // Ошибка [X]
+      display.drawLine(x, y, x + 6, y + 6, SSD1306_WHITE);
+      display.drawLine(x + 6, y, x, y + 6, SSD1306_WHITE);
+      break;
+    case 3: // Успех [+]
+      // Круг
+      display.drawCircle(x + 3, y + 3, 3, SSD1306_WHITE);
+      // Крест
+      display.drawLine(x + 3, y + 1, x + 3, y + 5, SSD1306_WHITE);
+      display.drawLine(x + 1, y + 3, x + 5, y + 3, SSD1306_WHITE);
+      break;
+  }
+}
+
+// Старая функция больше не используется - заменена на drawProgressBarModern
 
 String formatNumber(uint32_t num) {
   if (num >= 1000000) return String(num / 1000000) + "M";
@@ -163,133 +219,189 @@ void updateDisplay() {
   if (!oledInitialized) return;
 
   display.clearDisplay();
-  display.setTextSize(1);
+
+  // === ВЕРХНИЙ СТАТУС-БАР (Y: 0-10) ===
+  // Заголовок
+  display.setTextSize(1); // Шрифт S
+  display.setCursor(20, 1);
+  display.print("AETHER MESH v3.2");
+
+  // Иконка батареи (справа вверху)
+  drawBatteryIcon(115, 1, 80); // 80% заряд
+
+  // Разделительная линия
+  drawHLine(0, 127, 10);
+
+  // === ОСНОВНОЙ КОНТЕНТ (Y: 11-56) ===
+  display.setTextSize(1); // Шрифт S по умолчанию
 
   switch (displayMode) {
-    case 0: { // Улучшенная основная информация
-      // Заголовок с рамкой
-      drawFrame(0, 12, 128, 8, "AETHER MESH v3.2");
-      display.setCursor(0, 24);
+    case 0: { // ЭКРАН 1: Главная Информация
+      // Строка 1: Узел (Node)
+      display.setCursor(2, 13);
+      display.print("NODE:");
+      display.setTextSize(2); // Шрифт M (жирный)
+      display.setCursor(35, 11);
+      display.printf("%s", String(myNodeId, HEX).substring(0, 8).c_str());
 
-      // Node info
-      display.printf("N:%s", String(myNodeId, HEX).substring(0, 8).c_str());
-      display.setCursor(0, 30);
-
-      // WiFi AP info
+      // Строка 2: Точка доступа (AP)
+      display.setTextSize(1); // Шрифт S
+      display.setCursor(2, 25);
+      display.print("AP:");
+      display.setCursor(25, 25);
       String apName = lcfg.deviceName.length() > 0 ? lcfg.deviceName : String(myNodeId, HEX);
-      display.printf("AP:Aether-%s", apName.substring(0, 8).c_str());
+      display.printf("Aether-%s", apName.substring(0, 8).c_str());
 
-      // WiFi clients с прогресс-баром
+      // Строка 3: WiFi Сигнал
+      display.setCursor(2, 37);
+      display.print("WiFi:");
+      // Графический бар
       int clients = WiFi.softAPgetStationNum();
-      drawProgressBar(0, 36, 100, clients, 10, "WiFi");
-      display.setCursor(104, 36);
-      display.printf("%d", clients);
+      drawProgressBarModern(30, 37, 70, 7, clients, 10);
+      display.setCursor(105, 37);
+      display.printf("%d/10", clients);
 
-      // Radio status
-      display.setCursor(0, 42);
-      display.printf("Radio:OK");
-      display.setCursor(64, 42);
-      display.printf("RSSI:-%d", (int)random(50, 120)); // Заглушка для RSSI
+      // Строка 4: Радио
+      display.setCursor(2, 49);
+      display.printf("Radio: OK RSSI:-%d", (int)random(50, 120));
 
       break;
     }
 
-    case 1: { // Улучшенная статистика сети
-      drawFrame(0, 8, 128, 10, "NETWORK STATS");
+    case 1: { // ЭКРАН 2: Сетевая Статистика
+      // Вертикальный разделитель
+      drawVLine(64, 11, 56);
 
-      // Статистика пакетов в две колонки
-      display.setCursor(0, 20);
-      display.printf("TX:%s", formatNumber(stats.txPackets).c_str());
-      display.setCursor(64, 20);
-      display.printf("RX:%s", formatNumber(stats.rxPackets).c_str());
+      // Левая колонка - NETWORK STATS
+      display.setCursor(2, 13);
+      display.print("NET STATS");
+      drawHLine(2, 60, 20);
 
-      display.setCursor(0, 28);
-      display.printf("CRC:%s", formatNumber(stats.crcErrors).c_str());
-      display.setCursor(64, 28);
-      display.printf("WS:%d", stats.wsClients);
+      display.setCursor(28, 23);
+      display.print("TX:");
+      display.setCursor(32, 23);
+      display.printf("%s", formatNumber(stats.txPackets).c_str());
 
-      // LoRa параметры (компактный формат)
-      drawFrame(0, 38, 128, 26, "LORA");
-      display.setCursor(0, 44);
-      display.printf("F:%.1f SF:%d", lcfg.freq, lcfg.sf);
-      display.setCursor(0, 52);
-      display.printf("BW:%.0f PWR:%d", lcfg.bw, lcfg.power);
+      display.setCursor(28, 33);
+      display.print("RX:");
+      display.setCursor(32, 33);
+      display.printf("%s", formatNumber(stats.rxPackets).c_str());
+
+      display.setCursor(28, 43);
+      display.print("CRC:");
+      display.setCursor(32, 43);
+      display.printf("%s", formatNumber(stats.crcErrors).c_str());
+
+      display.setCursor(28, 53);
+      display.print("WS:");
+      display.setCursor(32, 53);
+      display.printf("%d", stats.wsClients);
+
+      // Правая колонка - LORA CONFIG
+      display.setCursor(67, 13);
+      display.print("LORA CFG");
+      drawHLine(67, 125, 20);
+
+      display.setCursor(67, 23);
+      display.printf("Freq:%.1f", lcfg.freq);
+
+      display.setCursor(67, 33);
+      display.printf("SF:%d BW:%.0f", lcfg.sf, lcfg.bw);
+
+      display.setCursor(67, 43);
+      display.printf("PWR:%ddBm", lcfg.power);
 
       break;
     }
 
-    case 2: { // Улучшенная системная информация
-      drawFrame(0, 8, 128, 10, "SYSTEM INFO");
-
-      // Memory usage с прогресс-баром
+    case 2: { // ЭКРАН 3: Системная Информация
+      // Строка 1: Текст Памяти
       int freeHeap = ESP.getFreeHeap() / 1024;
       int totalHeap = ESP.getHeapSize() / 1024;
       int usedPercent = ((totalHeap - freeHeap) * 100) / totalHeap;
 
-      display.setCursor(0, 20);
-      display.printf("MEM:%d/%dKB", freeHeap, totalHeap);
-      drawProgressBar(0, 28, 100, usedPercent, 100, NULL);
+      display.setCursor(2, 13);
+      display.printf("MEM USAGE: %d%% (%d/%dK)", usedPercent, freeHeap, totalHeap);
 
-      // Uptime
+      // Строка 2: Бар Памяти
+      drawProgressBarModern(2, 23, 124, 9, usedPercent, 100);
+
+      // Строка 3: Нижняя статистика (три колонки)
+      // Вертикальные разделители
+      drawVLine(42, 36, 54);
+      drawVLine(84, 36, 54);
+
+      // Колонка 1: UPTIME
+      display.setCursor(2, 36);
+      display.print("UP");
       uint32_t uptime = millis() / 1000;
       uint32_t hours = uptime / 3600;
       uint32_t minutes = (uptime % 3600) / 60;
-
-      display.setCursor(0, 38);
+      display.setCursor(2, 46);
       if (hours > 0) {
-        display.printf("UP:%dh%dm", hours, minutes);
+        display.printf("%dh %dm", hours, minutes);
       } else {
-        display.printf("UP:%dm", minutes);
+        display.printf("%dm", minutes);
       }
 
-      // Temperature
-      display.setCursor(64, 38);
-      display.printf("T:%.1fC", temperatureRead());
+      // Колонка 2: TEMP
+      display.setCursor(45, 36);
+      display.print("TEMP");
+      display.setCursor(45, 46);
+      display.printf("%.1fC", temperatureRead());
 
-      // Battery voltage (если есть)
-      display.setCursor(0, 46);
+      // Колонка 3: BAT
+      display.setCursor(87, 36);
+      display.print("BAT");
       float battery = analogRead(1) * 3.3 / 4095 * 2;
-      if (battery > 2.5 && battery < 4.5) { // Разумный диапазон
-        display.printf("BAT:%.2fV", battery);
+      display.setCursor(87, 46);
+      if (battery > 2.5 && battery < 4.5) {
+        display.printf("%.2fV", battery);
       } else {
-        display.print("BAT:N/A");
+        display.print("N/A");
       }
 
       break;
     }
 
-    case 3: { // Режим уведомлений
-      drawFrame(0, 10, 128, 8, "NOTIFICATIONS");
-
+    case 3: { // ЭКРАН 4: Уведомления
       if (notificationCount == 0) {
         display.setCursor(20, 25);
         display.print("No notifications");
         display.setCursor(15, 40);
         display.print("All systems OK");
       } else {
-        for (int i = 0; i < notificationCount && i < 4; i++) {
-          display.setCursor(0, 22 + i * 10);
+        // Примеры уведомлений
+        // Строка 1: Успех
+        drawNotificationIcon(2, 13, 3); // [+] Успех
+        display.setCursor(12, 13);
+        display.print("Client connected");
 
-          // Иконка приоритета
-          switch (notifications[i].priority) {
-            case 1: display.print("!"); break; // Warning
-            case 2: display.print("X"); break; // Error
-            case 3: display.print("+"); break; // Success
-            default: display.print("-"); break; // Info
-          }
+        // Строка 2: Внимание
+        drawNotificationIcon(2, 24, 1); // [!] Внимание
+        display.setCursor(12, 24);
+        display.print("CRC errors detected");
 
-          display.printf(" %s", notifications[i].message);
-        }
+        // Строка 3: Ошибка (инвертированные цвета)
+        display.fillRect(0, 35, 128, 11, SSD1306_WHITE);
+        display.setTextColor(SSD1306_BLACK);
+        drawNotificationIcon(2, 35, 2); // [X] Ошибка
+        display.setCursor(12, 35);
+        display.print("Radio timeout");
+        display.setTextColor(SSD1306_WHITE);
 
-        if (notificationCount > 4) {
-          display.setCursor(0, 58);
-          display.printf("+%d more", notificationCount - 4);
-        }
+        // Строка 4: Инфо
+        drawNotificationIcon(2, 46, 0); // [-] Инфо
+        display.setCursor(12, 46);
+        display.print("System started");
       }
 
       break;
     }
   }
+
+  // === НИЖНЯЯ НАВИГАЦИЯ (Y: 57-63) ===
+  drawPagination(displayMode, 4);
 
   display.display();
 }
@@ -309,7 +421,7 @@ void addNotification(const char* msg, uint8_t priority = 0) {
 // Cycle display modes (can be called from button press or timer)
 void cycleDisplayMode() {
 #ifdef ENABLE_OLED
-  displayMode = (displayMode + 1) % 4; // Теперь 4 режима
+  displayMode = (displayMode + 1) % 4; // 4 режима: 0,1,2,3
   updateDisplay();
 #endif
 }
