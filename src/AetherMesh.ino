@@ -172,25 +172,24 @@ void updateDisplay() {
       display.setCursor(0, 24);
 
       // Node info
-      display.print("Node: ");
-      display.println(String(myNodeId, HEX).substring(0, 8));
+      display.printf("N:%s", String(myNodeId, HEX).substring(0, 8).c_str());
+      display.setCursor(0, 30);
 
       // WiFi AP info
       String apName = lcfg.deviceName.length() > 0 ? lcfg.deviceName : String(myNodeId, HEX);
-      display.print("AP: Aether-");
-      display.println(apName.substring(0, 8));
+      display.printf("AP:Aether-%s", apName.substring(0, 8).c_str());
 
       // WiFi clients с прогресс-баром
       int clients = WiFi.softAPgetStationNum();
-      drawProgressBar(0, 40, 100, clients, 10, "WiFi");
-      display.setCursor(104, 40);
+      drawProgressBar(0, 36, 100, clients, 10, "WiFi");
+      display.setCursor(104, 36);
       display.printf("%d", clients);
 
       // Radio status
-      display.setCursor(0, 50);
-      display.print("Radio: OK");
-      display.setCursor(64, 50);
-      display.printf("RSSI: -%d", (int)random(50, 120)); // Заглушка для RSSI
+      display.setCursor(0, 42);
+      display.printf("Radio:OK");
+      display.setCursor(64, 42);
+      display.printf("RSSI:-%d", (int)random(50, 120)); // Заглушка для RSSI
 
       break;
     }
@@ -199,22 +198,22 @@ void updateDisplay() {
       drawFrame(0, 8, 128, 10, "NETWORK STATS");
 
       // Статистика пакетов в две колонки
-      display.setCursor(0, 22);
-      display.printf("TX: %s", formatNumber(stats.txPackets).c_str());
-      display.setCursor(64, 22);
-      display.printf("RX: %s", formatNumber(stats.rxPackets).c_str());
+      display.setCursor(0, 20);
+      display.printf("TX:%s", formatNumber(stats.txPackets).c_str());
+      display.setCursor(64, 20);
+      display.printf("RX:%s", formatNumber(stats.rxPackets).c_str());
 
-      display.setCursor(0, 32);
-      display.printf("CRC: %s", formatNumber(stats.crcErrors).c_str());
-      display.setCursor(64, 32);
-      display.printf("WS: %d", stats.wsClients);
+      display.setCursor(0, 28);
+      display.printf("CRC:%s", formatNumber(stats.crcErrors).c_str());
+      display.setCursor(64, 28);
+      display.printf("WS:%d", stats.wsClients);
 
       // LoRa параметры (компактный формат)
-      drawFrame(0, 42, 128, 22, "LORA CONFIG");
-      display.setCursor(0, 52);
+      drawFrame(0, 38, 128, 26, "LORA");
+      display.setCursor(0, 44);
       display.printf("F:%.1f SF:%d", lcfg.freq, lcfg.sf);
-      display.setCursor(0, 60);
-      display.printf("BW:%.0fk PWR:%ddBm", lcfg.bw, lcfg.power);
+      display.setCursor(0, 52);
+      display.printf("BW:%.0f PWR:%d", lcfg.bw, lcfg.power);
 
       break;
     }
@@ -227,33 +226,33 @@ void updateDisplay() {
       int totalHeap = ESP.getHeapSize() / 1024;
       int usedPercent = ((totalHeap - freeHeap) * 100) / totalHeap;
 
-      display.setCursor(0, 22);
-      display.printf("MEM: %d/%dKB", freeHeap, totalHeap);
-      drawProgressBar(0, 32, 100, usedPercent, 100, NULL);
+      display.setCursor(0, 20);
+      display.printf("MEM:%d/%dKB", freeHeap, totalHeap);
+      drawProgressBar(0, 28, 100, usedPercent, 100, NULL);
 
       // Uptime
       uint32_t uptime = millis() / 1000;
       uint32_t hours = uptime / 3600;
       uint32_t minutes = (uptime % 3600) / 60;
 
-      display.setCursor(0, 44);
+      display.setCursor(0, 38);
       if (hours > 0) {
-        display.printf("UP: %dh %dm", hours, minutes);
+        display.printf("UP:%dh%dm", hours, minutes);
       } else {
-        display.printf("UP: %dm", minutes);
+        display.printf("UP:%dm", minutes);
       }
 
       // Temperature
-      display.setCursor(64, 44);
-      display.printf("TEMP: %.1fC", temperatureRead());
+      display.setCursor(64, 38);
+      display.printf("T:%.1fC", temperatureRead());
 
       // Battery voltage (если есть)
-      display.setCursor(0, 52);
+      display.setCursor(0, 46);
       float battery = analogRead(1) * 3.3 / 4095 * 2;
       if (battery > 2.5 && battery < 4.5) { // Разумный диапазон
-        display.printf("BAT: %.2fV", battery);
+        display.printf("BAT:%.2fV", battery);
       } else {
-        display.print("BAT: N/A");
+        display.print("BAT:N/A");
       }
 
       break;

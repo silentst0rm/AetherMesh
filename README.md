@@ -33,31 +33,31 @@
 ### 1. 📊 Main Information
 ```
 ┌─ AETHER MESH v3.2 ─┐
-Node: DEADC0DE
-AP: Aether-Device
+N:DEADC0DE
+AP:Aether-Device
 WiFi: ████████ 3/10
-Radio: OK    RSSI:-85
+Radio:OK    RSSI:-85
 ```
 
 ### 2. 📈 Network Statistics
 ```
 NETWORK STATS
 ┌────────────────┐
-TX: 1.2K   RX: 856
-CRC: 23    WS: 3
-LORA CONFIG
+TX:1.2K   RX:856
+CRC:23    WS:3
+LORA
 ┌────────────────┐
-F:868.1MHz SF:9
-BW:125kHz PWR:22dBm
+F:868.1 SF:9
+BW:125 PWR:22
 ```
 
 ### 3. 🔧 System Information
 ```
 ┌─ SYSTEM INFO ─┐
-MEM: 245/320KB
+MEM:245/320KB
 ██████████████░░ 76%
-UP: 2h 34m TEMP:28.5C
-BAT: 3.85V
+UP:2h34m T:28.5C
+BAT:3.85V
 ```
 
 ### 4. 🔔 Notifications
