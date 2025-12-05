@@ -1,0 +1,9 @@
+{
+  "name": "aethermesh-web-client-tests",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node test/node_app_tests/run_tests.js"
+  },
+  "devDependencies": {}
+}

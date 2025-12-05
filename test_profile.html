@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile Display Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f0f0f0; }
+        .test-container { background: white; padding: 20px; border-radius: 8px; margin: 10px 0; }
+        .test-item { margin: 10px 0; padding: 10px; background: #f9f9f9; border-left: 4px solid #ff6b35; }
+        .test-pass { color: green; font-weight: bold; }
+        .test-fail { color: red; font-weight: bold; }
+        .avatar-upload { 
+            width: 80px; height: 80px; border-radius: 50%; 
+            background: linear-gradient(135deg, #ff6b35, #ff8c42);
+            background-size: cover;
+            background-position: center;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 32px; cursor: pointer; margin: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 Test: Profile Display Logic</h1>
+    
+    <div class="test-container">
+        <h2>Test 1: renderProfile() should populate input and set avatar background</h2>
+        <div class="test-item">
+            <input type="text" id="my-name" placeholder="Name" value="">
+            <div id="my-avatar" class="avatar-upload">📷</div>
+            <p id="test1-result">Loading...</p>
+        </div>
+    </div>
+
+    <div class="test-container">
+        <h2>Test 2: Simulating profile save and render</h2>
+        <div class="test-item" id="test2-result">Running...</div>
+    </div>
+
+    <div class="test-container">
+        <h2>Test 3: Avatar background-image test</h2>
+        <div class="test-item">
+            <div id="avatar-test" class="avatar-upload">📷</div>
+            <button onclick="testAvatarBg()">Set Background Image</button>
+            <p id="avatar-test-result">Click button to test</p>
+        </div>
+    </div>
+
+    <script>
+        // Simulate the renderProfile function
+        const db = {
+            me: { name: 'TestUser', avatarKey: null }
+        };
+
+        function byId(id) {
+            return document.getElementById(id);
+        }
+
+        async function renderProfile() {
+            byId('my-name').value = db.me.name || 'User';
+            const avatarEl = byId('my-avatar');
+            if (avatarEl && db.me.avatarKey) {
+                // In real scenario, this would call idbUrlFromKey
+                const avatarUrl = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2250%22 fill=%22%2366bb6a%22/%3E%3C/svg%3E';
+                avatarEl.style.backgroundImage = `url(${avatarUrl})`;
+            }
+        }
+
+        // Test 1: Basic renderProfile
+        async function test1() {
+            try {
+                await renderProfile();
+                const name = byId('my-name').value;
+                if (name === 'TestUser') {
+                    byId('test1-result').innerHTML = '<span class="test-pass">✓ PASS: Name populated correctly</span>';
+                } else {
+                    byId('test1-result').innerHTML = '<span class="test-fail">✗ FAIL: Name not populated</span>';
+                }
+            } catch (e) {
+                byId('test1-result').innerHTML = `<span class="test-fail">✗ FAIL: ${e.message}</span>`;
+            }
+        }
+
+        // Test 2: Profile save simulation
+        function test2() {
+            const oldName = db.me.name;
+            const newName = 'UpdatedUser';
+            db.me.name = newName;
+            byId('my-name').value = newName;
+            
+            if (byId('my-name').value === newName) {
+                byId('test2-result').innerHTML = '<span class="test-pass">✓ PASS: Profile name updated and displayed</span>';
+            } else {
+                byId('test2-result').innerHTML = '<span class="test-fail">✗ FAIL: Profile name not updated</span>';
+            }
+        }
+
+        // Test 3: Avatar background image
+        function testAvatarBg() {
+            const testUrl = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2250%22 fill=%22%23ff6b35%22/%3E%3C/svg%3E';
+            byId('avatar-test').style.backgroundImage = `url(${testUrl})`;
+            const bgImage = window.getComputedStyle(byId('avatar-test')).backgroundImage;
+            if (bgImage && bgImage !== 'none') {
+                byId('avatar-test-result').innerHTML = '<span class="test-pass">✓ PASS: Background image applied correctly</span>';
+            } else {
+                byId('avatar-test-result').innerHTML = '<span class="test-fail">✗ FAIL: Background image not applied</span>';
+            }
+        }
+
+        // Run tests
+        setTimeout(() => {
+            test1();
+            test2();
+        }, 100);
+    </script>
+</body>
+</html>

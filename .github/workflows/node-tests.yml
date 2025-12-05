@@ -1,0 +1,26 @@
+name: Node tests
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install dependencies (none)
+        run: |
+          echo "No npm dependencies required for these tests"
+
+      - name: Run node tests
+        run: node test/node_app_tests/run_tests.js
