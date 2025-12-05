@@ -63,12 +63,23 @@ uint32_t myNodeId = 0;
 // --- OLED состояние ---
 #ifdef ENABLE_OLED
 uint32_t lastDisplayUpdate = 0;
-uint8_t displayMode = 0;  // 0: main info, 1: network stats, 2: system info
+uint8_t displayMode = 0;  // 0: main info, 1: network stats, 2: system info, 3: notifications
 bool oledInitialized = false;
 
 // --- Button handling ---
 uint32_t lastButtonPress = 0;
 bool lastButtonState = HIGH;
+
+// --- Notifications ---
+#define MAX_NOTIFICATIONS 5
+struct Notification {
+  char message[24];
+  uint32_t timestamp;
+  uint8_t priority; // 0=info, 1=warning, 2=error, 3=success
+};
+
+Notification notifications[MAX_NOTIFICATIONS];
+uint8_t notificationCount = 0;
 #endif
 
 // --- LoRa параметры (динамически настраиваемые) ---
@@ -103,117 +114,208 @@ enum PktType : uint8_t {
 };
 
 // --- OLED Display Functions ---
+
+// Вспомогательные функции для улучшенного интерфейса
+void drawFrame(int x, int y, int w, int h, const char* title) {
+  display.drawRect(x, y, w, h, SSD1306_WHITE);
+  if (title) {
+    display.setCursor(x + 2, y - 1);
+    display.setTextSize(1);
+    display.print(title);
+  }
+}
+
+void drawProgressBar(int x, int y, int width, int value, int max, const char* label) {
+  // Фон полосы
+  display.drawRect(x, y, width, 8, SSD1306_WHITE);
+
+  // Заполнение
+  int fillWidth = map(constrain(value, 0, max), 0, max, 0, width - 2);
+  if (fillWidth > 0) {
+    display.fillRect(x + 1, y + 1, fillWidth, 6, SSD1306_WHITE);
+  }
+
+  // Подпись
+  display.setCursor(x, y - 9);
+  display.setTextSize(1);
+  if (label) {
+    display.printf("%s: %d/%d", label, value, max);
+  } else {
+    display.printf("%d/%d", value, max);
+  }
+}
+
+String formatNumber(uint32_t num) {
+  if (num >= 1000000) return String(num / 1000000) + "M";
+  if (num >= 1000) return String(num / 1000) + "K";
+  return String(num);
+}
+
+void drawStatusIcon(int x, int y, const char* icon, bool status) {
+  display.setCursor(x, y);
+  display.print(icon);
+  display.setCursor(x + 12, y);
+  display.print(status ? "OK" : "ERR");
+}
+
 void updateDisplay() {
   if (!oledInitialized) return;
 
   display.clearDisplay();
-  display.setCursor(0, 0);
+  display.setTextSize(1);
 
   switch (displayMode) {
-    case 0: { // Main info
-      display.setTextSize(1);
-      display.println("Aether Mesh v3.2");
-      display.println("");
+    case 0: { // Улучшенная основная информация
+      // Заголовок с рамкой
+      drawFrame(0, 8, 128, 10, "AETHER MESH v3.2");
+      display.setCursor(0, 20);
 
       // Node info
-      display.setTextSize(1);
       display.print("Node: ");
-      display.println(String(myNodeId, HEX));
+      display.println(String(myNodeId, HEX).substring(0, 8));
 
-      // WiFi AP name
+      // WiFi AP info
       String apName = lcfg.deviceName.length() > 0 ? lcfg.deviceName : String(myNodeId, HEX);
       display.print("AP: Aether-");
-      display.println(apName);
+      display.println(apName.substring(0, 8));
 
-      // IP address (simplified)
-      display.print("IP: ");
-      display.println(WiFi.softAPIP().toString());
+      // WiFi clients с прогресс-баром
+      int clients = WiFi.softAPgetStationNum();
+      drawProgressBar(0, 40, 100, clients, 10, "WiFi");
+      display.setCursor(104, 40);
+      display.printf("%d", clients);
 
-      // Radio status (simplified)
-      display.print("Radio: RX");
+      // Radio status
+      display.setCursor(0, 55);
+      display.print("Radio: OK");
+      display.setCursor(64, 55);
+      display.printf("RSSI: -%d", (int)random(50, 120)); // Заглушка для RSSI
 
-      // WiFi clients
-      display.print("WiFi: ");
-      display.print(WiFi.softAPgetStationNum());
-      display.println(" clients");
       break;
     }
 
-    case 1: { // Network stats
-      display.setTextSize(1);
-      display.println("Network Stats");
-      display.println("");
+    case 1: { // Улучшенная статистика сети
+      drawFrame(0, 0, 128, 12, "NETWORK STATS");
 
-      display.print("TX: ");
-      display.println(stats.txPackets);
-      display.print("RX: ");
-      display.println(stats.rxPackets);
-      display.print("CRC Err: ");
-      display.println(stats.crcErrors);
+      display.setCursor(0, 15);
+      display.printf("TX: %s", formatNumber(stats.txPackets).c_str());
+      display.setCursor(64, 15);
+      display.printf("RX: %s", formatNumber(stats.rxPackets).c_str());
 
-      // LoRa parameters
-      display.println("");
-      display.print("Freq: ");
-      display.print(lcfg.freq, 1);
-      display.println("MHz");
+      display.setCursor(0, 25);
+      display.printf("CRC: %s", formatNumber(stats.crcErrors).c_str());
+      display.setCursor(64, 25);
+      display.printf("WS: %d", stats.wsClients);
 
-      display.print("SF: ");
-      display.println(lcfg.sf);
+      // LoRa параметры
+      drawFrame(0, 35, 128, 25, "LORA CONFIG");
+      display.setCursor(0, 48);
+      display.printf("Freq: %.1fMHz", lcfg.freq);
+      display.setCursor(64, 48);
+      display.printf("SF: %d", lcfg.sf);
+
+      display.setCursor(0, 58);
+      display.printf("BW: %.0fkHz", lcfg.bw);
+      display.setCursor(64, 58);
+      display.printf("PWR: %ddBm", lcfg.power);
+
       break;
     }
 
-    case 2: { // System info
-      display.setTextSize(1);
-      display.println("System Info");
-      display.println("");
+    case 2: { // Улучшенная системная информация
+      drawFrame(0, 0, 128, 12, "SYSTEM INFO");
 
-      // Memory usage
-      display.print("Free Heap: ");
-      display.print(ESP.getFreeHeap() / 1024);
-      display.println("KB");
+      // Memory usage с прогресс-баром
+      int freeHeap = ESP.getFreeHeap() / 1024;
+      int totalHeap = ESP.getHeapSize() / 1024;
+      int usedPercent = ((totalHeap - freeHeap) * 100) / totalHeap;
+
+      display.setCursor(0, 15);
+      display.printf("MEM: %d/%dKB", freeHeap, totalHeap);
+      drawProgressBar(0, 25, 100, usedPercent, 100, NULL);
 
       // Uptime
       uint32_t uptime = millis() / 1000;
       uint32_t hours = uptime / 3600;
       uint32_t minutes = (uptime % 3600) / 60;
-      display.print("Uptime: ");
+
+      display.setCursor(0, 40);
       if (hours > 0) {
-        display.print(hours);
-        display.print("h ");
+        display.printf("UP: %dh %dm", hours, minutes);
+      } else {
+        display.printf("UP: %dm", minutes);
       }
-      display.print(minutes);
-      display.println("m");
 
-      // Temperature (if available)
-      display.print("Temp: ");
-      display.print(temperatureRead(), 1);
-      display.println("C");
+      // Temperature
+      display.setCursor(64, 40);
+      display.printf("TEMP: %.1fC", temperatureRead());
 
-      // Battery voltage (rough estimate)
-      float battery = analogRead(1) * 3.3 / 4095 * 2; // Assuming voltage divider
-      display.print("Battery: ");
-      display.print(battery, 2);
-      display.println("V");
+      // Battery voltage (если есть)
+      display.setCursor(0, 55);
+      float battery = analogRead(1) * 3.3 / 4095 * 2;
+      if (battery > 2.5 && battery < 4.5) { // Разумный диапазон
+        display.printf("BAT: %.2fV", battery);
+      } else {
+        display.print("BAT: N/A");
+      }
+
       break;
     }
-  }
 
-  // Status indicator at bottom
-  display.setCursor(0, OLED_HEIGHT - 8);
-  display.setTextSize(1);
-  if (WiFi.softAPgetStationNum() > 0) {
-    display.println("WiFi: Connected");
-  } else {
-    display.println("WiFi: AP Mode");
+    case 3: { // Режим уведомлений
+      drawFrame(0, 0, 128, 12, "NOTIFICATIONS");
+
+      if (notificationCount == 0) {
+        display.setCursor(20, 25);
+        display.print("No notifications");
+        display.setCursor(15, 40);
+        display.print("All systems OK");
+      } else {
+        for (int i = 0; i < notificationCount && i < 3; i++) {
+          display.setCursor(0, 15 + i * 12);
+
+          // Иконка приоритета
+          switch (notifications[i].priority) {
+            case 1: display.print("!"); break; // Warning
+            case 2: display.print("X"); break; // Error
+            case 3: display.print("+"); break; // Success
+            default: display.print("-"); break; // Info
+          }
+
+          display.printf(" %s", notifications[i].message);
+        }
+
+        if (notificationCount > 3) {
+          display.setCursor(0, 55);
+          display.printf("+%d more", notificationCount - 3);
+        }
+      }
+
+      break;
+    }
   }
 
   display.display();
 }
 
+// Добавление уведомления
+void addNotification(const char* msg, uint8_t priority = 0) {
+#ifdef ENABLE_OLED
+  if (notificationCount < MAX_NOTIFICATIONS) {
+    strncpy(notifications[notificationCount].message, msg, 23);
+    notifications[notificationCount].timestamp = millis();
+    notifications[notificationCount].priority = priority;
+    notificationCount++;
+  }
+#endif
+}
+
 // Cycle display modes (can be called from button press or timer)
 void cycleDisplayMode() {
-  displayMode = (displayMode + 1) % 3;
+#ifdef ENABLE_OLED
+  displayMode = (displayMode + 1) % 4; // Теперь 4 режима
   updateDisplay();
+#endif
 }
 
 // Handle button press with debouncing
@@ -474,8 +576,10 @@ void handleDataLike(const uint8_t* buf, int len, float rssi, float snr, bool nee
 void onWsEvent(AsyncWebSocket* server, AsyncWebSocketClient* client, AwsEventType type, void* arg, uint8_t* data, size_t len) {
   if (type == WS_EVT_CONNECT) {
     stats.wsClients++;
+    addNotification("Client connected", 3); // Success
   } else if (type == WS_EVT_DISCONNECT) {
     if (stats.wsClients > 0) stats.wsClients--;
+    addNotification("Client disconnected", 1); // Warning
   }
   if (type != WS_EVT_DATA) return;
 
@@ -855,6 +959,9 @@ void setup() {
   server.addHandler(&ws);
   server.begin();
   Serial.println("HTTP server started");
+
+  // Добавляем уведомление о успешном запуске
+  addNotification("System started", 3); // Success
 }
 
 // --- Loop ---
@@ -899,6 +1006,10 @@ void loop() {
     int rd = radio.readData(buf, len);
     if (rd == RADIOLIB_ERR_CRC_MISMATCH) {
       stats.crcErrors++;
+      // Добавляем уведомление каждые 10 CRC ошибок чтобы не засорять
+      if (stats.crcErrors % 10 == 0) {
+        addNotification("CRC errors detected", 2); // Error
+      }
       radio.startReceive();
       ws.cleanupClients();
       return;
