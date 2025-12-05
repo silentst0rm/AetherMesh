@@ -257,7 +257,7 @@ void drawScreen1() {
   // === ОСНОВНОЙ КОНТЕНТ ===
 
   // Строка 1: Node Name
-  display.setTextSize(F_MEDIUM_BOLD);
+  display.setTextSize(F_SMALL);
   display.setCursor(1, 13);
   display.print("Node: DEADC0DE");
 
