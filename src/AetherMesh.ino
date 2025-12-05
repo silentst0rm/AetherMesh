@@ -196,29 +196,30 @@ void updateDisplay() {
     }
 
     case 1: { // Улучшенная статистика сети
-      drawFrame(0, 10, 128, 12, "NETWORK STATS");
+      drawFrame(0, 8, 128, 10, "NETWORK STATS");
 
-      display.setCursor(0, 25);
+      // Статистика пакетов в две колонки
+      display.setCursor(0, 22);
       display.printf("TX: %s", formatNumber(stats.txPackets).c_str());
-      display.setCursor(64, 25);
+      display.setCursor(64, 22);
       display.printf("RX: %s", formatNumber(stats.rxPackets).c_str());
 
-      display.setCursor(0, 35);
+      display.setCursor(0, 32);
       display.printf("CRC: %s", formatNumber(stats.crcErrors).c_str());
-      display.setCursor(64, 35);
+      display.setCursor(64, 32);
       display.printf("WS: %d", stats.wsClients);
 
       // LoRa параметры
-      drawFrame(0, 45, 128, 19, "LORA CONFIG");
+      drawFrame(0, 44, 128, 22, "LORA CONFIG");
       display.setCursor(0, 58);
-      display.printf("Freq: %.1fMHz", lcfg.freq);
-      display.setCursor(64, 48);
-      display.printf("SF: %d", lcfg.sf);
+      display.printf("Freq:%.1fMHz", lcfg.freq);
+      display.setCursor(70, 58);
+      display.printf("SF:%d", lcfg.sf);
 
-      display.setCursor(0, 58);
-      display.printf("BW: %.0fkHz", lcfg.bw);
-      display.setCursor(64, 58);
-      display.printf("PWR: %ddBm", lcfg.power);
+      display.setCursor(0, 48);
+      display.printf("BW:%.0fkHz", lcfg.bw);
+      display.setCursor(70, 48);
+      display.printf("PWR:%ddBm", lcfg.power);
 
       break;
     }
