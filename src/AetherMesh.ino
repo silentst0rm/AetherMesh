@@ -209,17 +209,12 @@ void updateDisplay() {
       display.setCursor(64, 32);
       display.printf("WS: %d", stats.wsClients);
 
-      // LoRa параметры
-      drawFrame(0, 42, 128, 18, "LORA CONFIG");
+      // LoRa параметры (компактный формат)
+      drawFrame(0, 42, 128, 22, "LORA CONFIG");
       display.setCursor(0, 52);
-      display.printf("Freq:%.1fMHz", lcfg.freq);
-      display.setCursor(70, 52);
-      display.printf("SF:%d", lcfg.sf);
-
+      display.printf("F:%.1f SF:%d", lcfg.freq, lcfg.sf);
       display.setCursor(0, 60);
-      display.printf("BW:%.0fkHz", lcfg.bw);
-      display.setCursor(70, 60);
-      display.printf("PWR:%ddBm", lcfg.power);
+      display.printf("BW:%.0fk PWR:%ddBm", lcfg.bw, lcfg.power);
 
       break;
     }
