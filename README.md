@@ -28,45 +28,78 @@
 - **SX1262 LoRa Module** with RadioLib
 - **ESP32-S3** microcontroller
 
+## 📱 OLED Display - Modern "Variant A" Design
+
+**Современный чистый дизайн с графическими элементами для эффективного считывания информации.**
+
+### 🎨 Особенности дизайна:
+- **Трёхзонная структура**: статус-бар, контент, навигация
+- **Графические элементы**: иконки, прогресс-бары, разделители
+- **Два размера шрифтов**: S (мелкий) и M (средний жирный)
+- **Визуальная иерархия**: важная информация выделена
+- **Быстрая навигация**: пагинация в нижней части
+
+### 📐 Структура экрана:
+```
+┌─ СТАТУС-БАР (Y:0-10) ─┐
+│ Заголовок системы     │
+│ [🔋80%]               │ ← иконка батареи
+├───────────────────────┤ ← разделительная линия
+│ ОСНОВНОЙ КОНТЕНТ      │
+│ (Y:11-56)             │ ← данные экрана
+│                       │
+│                       │
+│                       │
+├───────────────────────┤
+│ •••• •                │ ← пагинация (активный экран)
+└───────────────────────┘
+```
+
 ## 📱 OLED Display Modes
 
-### 1. 📊 Main Information
+### 1. 📊 Main Information (Screen 1) (Screen 1)
 ```
-┌─ AETHER MESH v3.2 ─┐
-N:DEADC0DE
-AP:Aether-Device
-WiFi: ████████ 3/10
-Radio:OK    RSSI:-85
-```
-
-### 2. 📈 Network Statistics
-```
-NETWORK STATS
-┌────────────────┐
-TX:1.2K   RX:856
-CRC:23    WS:3
-LORA
-┌────────────────┐
-F:868.1 SF:9
-BW:125 PWR:22
+AETHER MESH v3.2 [🔋80%]
+─────────────────────────
+NODE:     DEADC0DE
+AP:       Aether-Device
+WiFi:     ████████ 3/10
+Radio:    OK RSSI:-85
+•••••     ← пагинация
 ```
 
-### 3. 🔧 System Information
+### 2. 📈 Network Statistics (Screen 2)
 ```
-┌─ SYSTEM INFO ─┐
-MEM:245/320KB
-██████████████░░ 76%
-UP:2h34m T:28.5C
-BAT:3.85V
+AETHER MESH v3.2 [🔋80%]
+─────────────────────────
+NET STATS ────────────── LORA CFG
+TX:1.2K         Freq:868.1
+RX:856          SF:9 BW:125
+CRC:23          PWR:22dBm
+WS:3
+• •••     ← пагинация
 ```
 
-### 4. 🔔 Notifications
+### 3. 🔧 System Information (Screen 3)
 ```
-┌─ NOTIFICATIONS ─┐
-+ Client connected
-! CRC errors detected
-X Radio timeout
-- System started
+AETHER MESH v3.2 [🔋80%]
+─────────────────────────
+MEM USAGE: 76% (245/320K)
+████████████████████░░░░
+UP        TEMP      BAT
+2h 34m   28.5C     3.85V
+•• •     ← пагинация
+```
+
+### 4. 🔔 Notifications (Screen 4)
+```
+AETHER MESH v3.2 [🔋80%]
+─────────────────────────
+[+] Client connected
+[!] CRC errors detected
+[█] Radio timeout (критично)
+[-] System started
+••• •     ← пагинация
 ```
 
 ## 🚀 Quick Start
