@@ -2,19 +2,25 @@
 #include "config_manager.h"
 #include "wifi_manager.h"
 #include "lora_manager.h"
+#include "oled_manager.h"
 
 #ifdef ENABLE_OLED
 #include <Wire.h>
 #endif
 
-#define JSON_CAP 1024
-
 // --- WebSocket ---
 AsyncWebSocket ws("/ws");
 
+// --- CORS helper ---
+static void addCorsHeaders(AsyncWebServerResponse* response) {
+  response->addHeader("Access-Control-Allow-Origin", "*");
+  response->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+  response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Token");
+}
+
 // --- API: Статистика ---
 void handleGetStats(AsyncWebServerRequest* req) {
-  StaticJsonDocument<JSON_CAP> doc;
+  JsonDocument doc;
   doc["tx"]   = stats.txPackets;
   doc["rx"]   = stats.rxPackets;
   doc["crc"]  = stats.crcErrors;
@@ -22,15 +28,13 @@ void handleGetStats(AsyncWebServerRequest* req) {
   doc["node"] = String((uint32_t)ESP.getEfuseMac(), HEX);
   String out; serializeJson(doc, out);
   AsyncWebServerResponse* response = req->beginResponse(200, "application/json", out);
-  response->addHeader("Access-Control-Allow-Origin", "*");
-  response->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  addCorsHeaders(response);
   req->send(response);
 }
 
 // --- API: Конфиг ---
 void handleGetConfig(AsyncWebServerRequest* req) {
-  StaticJsonDocument<JSON_CAP> doc;
+  JsonDocument doc;
   doc["freq"] = lcfg.freq;
   doc["bw"]   = lcfg.bw;
   doc["sf"]   = lcfg.sf;
@@ -43,7 +47,7 @@ void handleGetConfig(AsyncWebServerRequest* req) {
   // Load avatar from LittleFS if exists
   if (LittleFS.exists("/avatar.b64")) {
     File avatarFile = LittleFS.open("/avatar.b64", "r");
-    if (avatarFile && avatarFile.size() > 0 && avatarFile.size() < 1024*64) {  // Max 64KB
+    if (avatarFile && avatarFile.size() > 0 && avatarFile.size() < 1024*64) {
       String avatarData = avatarFile.readString();
       if (avatarData.length() > 0) {
         doc["avatar"] = avatarData.c_str();
@@ -54,26 +58,23 @@ void handleGetConfig(AsyncWebServerRequest* req) {
 
   String out; serializeJson(doc, out);
   AsyncWebServerResponse* response = req->beginResponse(200, "application/json", out);
-  response->addHeader("Access-Control-Allow-Origin", "*");
-  response->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  addCorsHeaders(response);
   req->send(response);
 }
 
 // --- API: Установка конфига ---
 void handleSetConfig(AsyncWebServerRequest* req, uint8_t* data, size_t len, size_t index, size_t total) {
   static String body;
+  if (index == 0) body = "";
   body += String((const char*)data, len);
   if (index + len < total) return;
 
-  StaticJsonDocument<JSON_CAP> doc;
+  JsonDocument doc;
   DeserializationError err = deserializeJson(doc, body);
   body = "";
   if (err) {
     AsyncWebServerResponse* errorResponse = req->beginResponse(400, "application/json", "{\"error\":\"bad json\"}");
-    errorResponse->addHeader("Access-Control-Allow-Origin", "*");
-    errorResponse->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    errorResponse->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    addCorsHeaders(errorResponse);
     req->send(errorResponse);
     return;
   }
@@ -84,15 +85,16 @@ void handleSetConfig(AsyncWebServerRequest* req, uint8_t* data, size_t len, size
   lcfg.cr       = doc["cr"]   | lcfg.cr;
   lcfg.syncWord = doc["sync"] | lcfg.syncWord;
   lcfg.power    = doc["pwr"]  | lcfg.power;
-  if (doc.containsKey("token")) lcfg.adminToken = String((const char*)doc["token"]);
+  if (doc["token"].is<const char*>()) lcfg.adminToken = String((const char*)doc["token"]);
+  if (doc["name"].is<const char*>()) {
+    lcfg.deviceName = String((const char*)doc["name"]);
+    needUpdateAP = true;
+  }
 
   saveConfig();
-  // Note: initRadio() should be called from main loop or after config change
 
   AsyncWebServerResponse* response = req->beginResponse(200, "application/json", "{\"ok\":true}");
-  response->addHeader("Access-Control-Allow-Origin", "*");
-  response->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  addCorsHeaders(response);
   req->send(response);
 }
 
@@ -103,9 +105,7 @@ void handleOTAUpload(AsyncWebServerRequest* request, const String& filename, siz
     if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
       Update.printError(Serial);
       AsyncWebServerResponse* errorResponse = request->beginResponse(500, "text/plain", "Update begin failed");
-      errorResponse->addHeader("Access-Control-Allow-Origin", "*");
-      errorResponse->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-      errorResponse->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      addCorsHeaders(errorResponse);
       request->send(errorResponse);
       return;
     }
@@ -113,9 +113,7 @@ void handleOTAUpload(AsyncWebServerRequest* request, const String& filename, siz
   if (Update.write(data, len) != len) {
     Update.printError(Serial);
     AsyncWebServerResponse* errorResponse = request->beginResponse(500, "text/plain", "Update write failed");
-    errorResponse->addHeader("Access-Control-Allow-Origin", "*");
-    errorResponse->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    errorResponse->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    addCorsHeaders(errorResponse);
     request->send(errorResponse);
     return;
   }
@@ -123,18 +121,14 @@ void handleOTAUpload(AsyncWebServerRequest* request, const String& filename, siz
     if (Update.end(true)) {
       Serial.printf("OTA success: %u bytes\n", index + len);
       AsyncWebServerResponse* response = request->beginResponse(200, "text/plain", "OK");
-      response->addHeader("Access-Control-Allow-Origin", "*");
-      response->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-      response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      addCorsHeaders(response);
       request->send(response);
       delay(500);
       ESP.restart();
     } else {
       Update.printError(Serial);
       AsyncWebServerResponse* errorResponse = request->beginResponse(500, "text/plain", "Update end failed");
-      errorResponse->addHeader("Access-Control-Allow-Origin", "*");
-      errorResponse->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-      errorResponse->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      addCorsHeaders(errorResponse);
       request->send(errorResponse);
     }
   }
@@ -145,32 +139,24 @@ void setupWebServer() {
   // CORS preflight handler for all API routes
   server.on(".*", HTTP_OPTIONS, [](AsyncWebServerRequest* req) {
     AsyncWebServerResponse* response = req->beginResponse(200);
-    response->addHeader("Access-Control-Allow-Origin", "*");
-    response->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    addCorsHeaders(response);
     req->send(response);
   });
 
   // Static files
   server.on("/", HTTP_GET, [](AsyncWebServerRequest* r) {
     AsyncWebServerResponse* response = r->beginResponse(LittleFS, "/index.html", "text/html");
-    response->addHeader("Access-Control-Allow-Origin", "*");
-    response->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    addCorsHeaders(response);
     r->send(response);
   });
   server.on("/style.css", HTTP_GET, [](AsyncWebServerRequest* r) {
     AsyncWebServerResponse* response = r->beginResponse(LittleFS, "/style.css", "text/css");
-    response->addHeader("Access-Control-Allow-Origin", "*");
-    response->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    addCorsHeaders(response);
     r->send(response);
   });
   server.on("/app.js", HTTP_GET, [](AsyncWebServerRequest* r) {
     AsyncWebServerResponse* response = r->beginResponse(LittleFS, "/app.js", "text/javascript");
-    response->addHeader("Access-Control-Allow-Origin", "*");
-    response->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    addCorsHeaders(response);
     r->send(response);
   });
 
@@ -181,20 +167,18 @@ void setupWebServer() {
 #ifdef ENABLE_OLED
   // OLED diagnostics endpoint
   server.on("/api/oled", HTTP_GET, [](AsyncWebServerRequest* req) {
-    StaticJsonDocument<256> doc;
-    doc["initialized"] = false; // Will be set by OLED manager
+    JsonDocument doc;
+    doc["initialized"] = oledInitialized;
     doc["i2c_sda"] = 17;
     doc["i2c_scl"] = 18;
     doc["address"] = 0x3C;
 
-    // Test I2C connectivity
     Wire.beginTransmission(0x3C);
     byte error = Wire.endTransmission();
     doc["i2c_error"] = error;
     doc["i2c_connected"] = (error == 0);
 
-    // Scan I2C bus for devices
-    JsonArray devices = doc.createNestedArray("i2c_devices");
+    JsonArray devices = doc["i2c_devices"].to<JsonArray>();
     for (byte addr = 1; addr < 127; addr++) {
       Wire.beginTransmission(addr);
       error = Wire.endTransmission();
@@ -206,41 +190,31 @@ void setupWebServer() {
     String out;
     serializeJson(doc, out);
     AsyncWebServerResponse* response = req->beginResponse(200, "application/json", out);
-    response->addHeader("Access-Control-Allow-Origin", "*");
-    response->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    addCorsHeaders(response);
     req->send(response);
   });
 #endif
 
   // System information endpoint
   server.on("/api/system", HTTP_GET, [](AsyncWebServerRequest* req) {
-    StaticJsonDocument<256> doc;
+    JsonDocument doc;
 
-    // Memory information
     doc["freeHeap"] = ESP.getFreeHeap() / 1024;
     doc["totalHeap"] = ESP.getHeapSize() / 1024;
-
-    // Uptime
     doc["uptime"] = millis() / 1000;
-
-    // Temperature (if available)
     doc["temperature"] = temperatureRead();
 
-    // Battery voltage
     float battery = analogRead(1) * 3.3 / 4095 * 2;
     if (battery > 2.5 && battery < 4.5) {
       doc["battery"] = battery;
     } else {
-      doc["battery"] = nullptr; // null value for invalid readings
+      doc["battery"] = nullptr;
     }
 
     String out;
     serializeJson(doc, out);
     AsyncWebServerResponse* response = req->beginResponse(200, "application/json", out);
-    response->addHeader("Access-Control-Allow-Origin", "*");
-    response->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    addCorsHeaders(response);
     req->send(response);
   });
 
@@ -248,26 +222,16 @@ void setupWebServer() {
   server.on("/api/restart", HTTP_POST, [](AsyncWebServerRequest* req) {
     if (!checkApiToken(req)) {
       AsyncWebServerResponse* errorResponse = req->beginResponse(403, "application/json", "{\"error\":\"Invalid token\"}");
-      errorResponse->addHeader("Access-Control-Allow-Origin", "*");
-      errorResponse->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-      errorResponse->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      addCorsHeaders(errorResponse);
       req->send(errorResponse);
       return;
     }
 
     Serial.println("[SYSTEM] Restart command received");
-
-    // Send response before restart
     AsyncWebServerResponse* response = req->beginResponse(200, "application/json", "{\"status\":\"restarting\"}");
-    response->addHeader("Access-Control-Allow-Origin", "*");
-    response->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    addCorsHeaders(response);
     req->send(response);
-
-    // Small delay to send response
     delay(100);
-
-    // Restart ESP32
     ESP.restart();
   });
 
@@ -275,22 +239,20 @@ void setupWebServer() {
   server.on("/api/clear", HTTP_POST, [](AsyncWebServerRequest* req) {
     if (!checkApiToken(req)) {
       AsyncWebServerResponse* errorResponse = req->beginResponse(403, "application/json", "{\"error\":\"Invalid token\"}");
-      errorResponse->addHeader("Access-Control-Allow-Origin", "*");
-      errorResponse->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-      errorResponse->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      addCorsHeaders(errorResponse);
       req->send(errorResponse);
       return;
     }
 
     Serial.println("[SYSTEM] Clear data command received");
 
-    // Remove config file
     if (LittleFS.exists("/config.json")) {
       LittleFS.remove("/config.json");
-      Serial.println("[SYSTEM] Config file removed");
+    }
+    if (LittleFS.exists("/avatar.b64")) {
+      LittleFS.remove("/avatar.b64");
     }
 
-    // Reset LoRa config to defaults
     lcfg.freq = DEFAULT_LORA_FREQ;
     lcfg.bw = DEFAULT_LORA_BW;
     lcfg.sf = DEFAULT_LORA_SF;
@@ -300,25 +262,15 @@ void setupWebServer() {
     lcfg.adminToken = "";
     lcfg.deviceName = "";
 
-    // Reset stats
     stats.txPackets = 0;
     stats.rxPackets = 0;
     stats.crcErrors = 0;
     stats.wsClients = 0;
 
-    Serial.println("[SYSTEM] All data cleared, restarting...");
-
-    // Send response before restart
     AsyncWebServerResponse* response = req->beginResponse(200, "application/json", "{\"status\":\"cleared\"}");
-    response->addHeader("Access-Control-Allow-Origin", "*");
-    response->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    addCorsHeaders(response);
     req->send(response);
-
-    // Small delay to send response
     delay(100);
-
-    // Restart ESP32
     ESP.restart();
   });
 
@@ -326,9 +278,7 @@ void setupWebServer() {
     [](AsyncWebServerRequest* req) {
       if (!checkApiToken(req)) {
         AsyncWebServerResponse* errorResponse = req->beginResponse(403, "application/json", "{\"error\":\"Invalid token\"}");
-        errorResponse->addHeader("Access-Control-Allow-Origin", "*");
-        errorResponse->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-        errorResponse->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+        addCorsHeaders(errorResponse);
         req->send(errorResponse);
         return;
       }
@@ -338,42 +288,31 @@ void setupWebServer() {
   );
 
   // Endpoint to set profile (device name) - updates Wi-Fi SSID
-  // Simple POST handler without body handler to avoid Safari issues
   server.on("/api/profile", HTTP_POST, [](AsyncWebServerRequest* req) {
     Serial.println("[PROFILE] POST /api/profile");
 
     if (!checkApiToken(req)) {
       AsyncWebServerResponse* errorResponse = req->beginResponse(403, "application/json", "{\"error\":\"Invalid token\"}");
-      errorResponse->addHeader("Access-Control-Allow-Origin", "*");
-      errorResponse->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-      errorResponse->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      addCorsHeaders(errorResponse);
       req->send(errorResponse);
       return;
     }
 
-    // Handle multipart form data (for avatar upload)
     String newName = "";
     String avatarBase64 = "";
 
-    // Check for multipart data first
-    if (req->hasParam("name", true, true)) {  // multipart param
+    if (req->hasParam("name", true, true)) {
       newName = req->getParam("name", true, true)->value();
-      Serial.printf("[PROFILE] Got name from multipart: '%s'\n", newName.c_str());
-    } else if (req->hasParam("name", true)) {  // POST param
+    } else if (req->hasParam("name", true)) {
       newName = req->getParam("name", true)->value();
-      Serial.printf("[PROFILE] Got name from POST: '%s'\n", newName.c_str());
-    } else if (req->hasParam("name", false)) {  // URL param
+    } else if (req->hasParam("name", false)) {
       newName = req->getParam("name", false)->value();
-      Serial.printf("[PROFILE] Got name from URL: '%s'\n", newName.c_str());
     }
 
-    // Handle avatar upload
     if (req->hasParam("avatar", true, true)) {
       avatarBase64 = req->getParam("avatar", true, true)->value();
-      Serial.printf("[PROFILE] Got avatar (%d bytes)\n", avatarBase64.length());
     }
 
-    // Validate and sanitize device name
     String safe = "";
     for (char c : newName) {
       if (isalnum(c) || c == '-' || c == '_') {
@@ -386,51 +325,33 @@ void setupWebServer() {
 
     lcfg.deviceName = safe;
 
-    // Save avatar if provided
     if (avatarBase64.length() > 0) {
       File avatarFile = LittleFS.open("/avatar.b64", "w");
       if (avatarFile) {
         avatarFile.print(avatarBase64);
         avatarFile.close();
-        Serial.println("[PROFILE] Avatar saved to LittleFS");
-      } else {
-        Serial.println("[PROFILE] Failed to save avatar to LittleFS");
       }
     }
 
-    Serial.printf("[PROFILE] Name set to: '%s'\n", safe.c_str());
-
-    // Save config
     if (!saveConfig()) {
-      Serial.println("[PROFILE] Save failed");
       AsyncWebServerResponse* errorResponse = req->beginResponse(500, "application/json", "{\"error\":\"save failed\"}");
-      errorResponse->addHeader("Access-Control-Allow-Origin", "*");
-      errorResponse->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-      errorResponse->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      addCorsHeaders(errorResponse);
       req->send(errorResponse);
       return;
     }
-    Serial.println("[PROFILE] Config saved");
 
-    // Set flag to update AP in main loop
     needUpdateAP = true;
 
-    // Send response
     AsyncWebServerResponse* response = req->beginResponse(200, "application/json", "{\"ok\":true}");
-    response->addHeader("Access-Control-Allow-Origin", "*");
-    response->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    addCorsHeaders(response);
     req->send(response);
-    Serial.println("[PROFILE] Response sent\n");
   });
 
   server.on("/update", HTTP_POST,
     [](AsyncWebServerRequest* req) {
       if (!checkApiToken(req)) {
         AsyncWebServerResponse* errorResponse = req->beginResponse(403, "application/json", "{\"error\":\"Invalid token\"}");
-        errorResponse->addHeader("Access-Control-Allow-Origin", "*");
-        errorResponse->addHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-        errorResponse->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+        addCorsHeaders(errorResponse);
         req->send(errorResponse);
         return;
       }

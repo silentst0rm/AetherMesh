@@ -43,17 +43,14 @@ void drawVLine(int x, int y1, int y2) {
   display.drawLine(x, y1, x, y2, SSD1306_WHITE);
 }
 
-// Рисуем иконку батареи (справа вверху статус-бара)
+// Рисуем иконку батареи
 void drawBatteryIconModern(int x, int y, int level) {
-  // Корпус: X=110, Y=1, Ширина=14, Высота=8
-  display.drawRect(110, 1, 14, 8, SSD1306_WHITE);
-  // Пиптик: X=124, Y=3, Ширина=2, Высота=4
-  display.fillRect(124, 3, 2, 4, SSD1306_WHITE);
+  display.drawRect(x, y, 14, 8, SSD1306_WHITE);
+  display.fillRect(x + 14, y + 2, 2, 4, SSD1306_WHITE);
 
-  // Уровень заряда ~80%: X=112, Y=3, Ширина=10, Высота=4
   int fillWidth = map(constrain(level, 0, 100), 0, 100, 0, 10);
   if (fillWidth > 0) {
-    display.fillRect(112, 3, fillWidth, 4, SSD1306_WHITE);
+    display.fillRect(x + 2, y + 2, fillWidth, 4, SSD1306_WHITE);
   }
 }
 
@@ -89,13 +86,11 @@ void drawWiFiProgressBar(int x, int y, int width, int height, int value, int max
 
 // Рисуем широкий прогресс-бар для памяти
 void drawMemoryProgressBar(int x, int y, int width, int height, int value, int max) {
-  // Рамка: X=1, Y=24, Ширина=126, Высота=10
-  display.drawRect(1, 24, 126, 10, SSD1306_WHITE);
+  display.drawRect(x, y, width, height, SSD1306_WHITE);
 
-  // Заполнение 76%: X=3, Y=26, Ширина=94, Высота=6
-  int fillWidth = map(constrain(value, 0, max), 0, max, 0, 124); // width-2
+  int fillWidth = map(constrain(value, 0, max), 0, max, 0, width - 2);
   if (fillWidth > 0) {
-    display.fillRect(3, 26, fillWidth, 6, SSD1306_WHITE);
+    display.fillRect(x + 1, y + 1, fillWidth, height - 2, SSD1306_WHITE);
   }
 }
 
@@ -181,7 +176,7 @@ void drawScreen1() {
 
   // Строка 4: Radio
   display.setCursor(1, 48);
-  display.printf("Radio: OK RSSI:-%d", (int)abs(lastRSSI));
+  display.printf("Radio: OK RSSI:%d", (int)lastRSSI);
 
   // Нижняя навигация
   drawNavigation(0);
@@ -314,10 +309,11 @@ void drawScreen4() {
   // Показываем последние уведомления (максимум 4)
   int startY = 13;
   int maxVisible = 4;
-  int startIndex = (notificationCount > maxVisible) ? (notificationCount - maxVisible) : 0;
+  int total = (notificationCount > MAX_NOTIFICATIONS) ? MAX_NOTIFICATIONS : notificationCount;
+  int startIndex = (total > maxVisible) ? (total - maxVisible) : 0;
 
-  for (int i = 0; i < maxVisible && (startIndex + i) < notificationCount; i++) {
-    int currentIndex = startIndex + i;
+  for (int i = 0; i < maxVisible && (startIndex + i) < total; i++) {
+    int currentIndex = (startIndex + i) % MAX_NOTIFICATIONS;
     int y = startY + (i * 11);
 
     // Иконка уведомления
@@ -364,30 +360,27 @@ void updateDisplay() {
 
   Serial.printf("[OLED] Updating display, mode: %d\n", displayMode);
 
-  display.clearDisplay();
-
   switch (displayMode) {
     case 0: drawScreen1(); break;
     case 1: drawScreen2(); break;
     case 2: drawScreen3(); break;
     case 3: drawScreen4(); break;
     default:
-      Serial.printf("[OLED] Unknown display mode: %d\n", displayMode);
+      displayMode = 0;
+      drawScreen1();
       break;
   }
-
-  display.display();
   Serial.println("[OLED] Display updated");
 }
 
-// Добавление уведомления
+// Добавление уведомления (кольцевой буфер)
 void addNotification(const char* msg, uint8_t priority) {
-  if (notificationCount < MAX_NOTIFICATIONS) {
-    strncpy(notifications[notificationCount].message, msg, 23);
-    notifications[notificationCount].timestamp = millis();
-    notifications[notificationCount].priority = priority;
-    notificationCount++;
-  }
+  uint8_t idx = notificationCount % MAX_NOTIFICATIONS;
+  strncpy(notifications[idx].message, msg, 23);
+  notifications[idx].message[23] = '\0';
+  notifications[idx].timestamp = millis();
+  notifications[idx].priority = priority;
+  notificationCount++;
 }
 
 // Cycle display modes (can be called from button press or timer)

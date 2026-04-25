@@ -14,14 +14,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - name: Cache PlatformIO packages
         uses: actions/cache@v4
         with:
-          path: ~/.platformio
+          path: |
+            ~/.cache/pip
+            ~/.platformio/.cache
+            ~/.platformio/packages
+            ~/.platformio/platforms
           key: ${{ runner.os }}-platformio-${{ hashFiles('**/platformio.ini') }}
 
-      - name: Setup PlatformIO
-        uses: platformio/platformio-action@v2
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
 
       - name: Build (heltec_wifi_lora_32_v3)
         run: pio run -e heltec_wifi_lora_32_v3
