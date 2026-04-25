@@ -39,15 +39,11 @@ html {
   --info-bg: rgba(59, 130, 246, 0.1);
 
   /* Legacy colors for compatibility */
-  --primary-orange: #667eea; /* Changed to purple */
+  --primary-orange: #667eea;
   --light-gray: #e8e8e8;
   --dark-bg: #1a1a1a;
   --card-bg: #2d2d2d;
   --text-light: #ffffff;
-  --text-secondary: #b0b0b0;
-  --success: #4caf50;
-  --error: #ff4444;
-  --warning: #ffa500;
 }
 
 * {

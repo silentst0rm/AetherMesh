@@ -5,8 +5,6 @@
 #include <ESPAsyncWebServer.h>
 #include <AsyncTCP.h>
 
-#define FW_VERSION 0x32  // v3.2
-
 // --- Сеть ---
 extern AsyncWebServer server;
 

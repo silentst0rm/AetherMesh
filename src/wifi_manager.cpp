@@ -9,12 +9,17 @@ volatile bool needUpdateAP = false;
 
 // --- Проверка API токена ---
 bool checkApiToken(AsyncWebServerRequest* req) {
-  if (!lcfg.adminToken.length()) return true; // Если токен не установлен, пропускаем проверку
+  if (!lcfg.adminToken.length()) return true;
 
-  if (!req->hasParam("token")) return false;
+  if (req->hasHeader("X-API-Token")) {
+    return req->header("X-API-Token") == lcfg.adminToken;
+  }
 
-  String token = req->getParam("token")->value();
-  return token == lcfg.adminToken;
+  if (req->hasParam("token")) {
+    return req->getParam("token")->value() == lcfg.adminToken;
+  }
+
+  return false;
 }
 
 // --- Обновление имени AP ---

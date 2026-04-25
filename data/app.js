@@ -369,6 +369,7 @@ if (typeof window !== 'undefined') {
   }
 
   async function idbGetMessages(chatId) {
+    if (!idb) return [];
     return new Promise((res, rej) => {
       const tx = idb.transaction(STORE_CHATS, 'readonly');
       const s = tx.objectStore(STORE_CHATS);
@@ -686,11 +687,13 @@ if (typeof window !== 'undefined') {
       const nameLen = data[0];
       const name = new TextDecoder().decode(data.slice(1, 1+nameLen));
       const av = data.slice(1+nameLen);
-      let avatarKey = null;
-      if (av && av.length) avatarKey = await idbPut(STORE_AVATARS, av);
-      db.network[senderId] = { ...db.network[senderId], name, avatarKey };
+      let avatarStorage = null;
+      if (av && av.length) {
+        avatarStorage = await storagePutAvatar(av);
+      }
+      db.network[senderId] = { ...db.network[senderId], name, avatarStorage };
       if (db.contacts[senderId]) {
-        db.contacts[senderId].avatarKey = avatarKey;
+        db.contacts[senderId].avatarStorage = avatarStorage;
         saveDB();
         await renderContacts();
       }
@@ -933,11 +936,12 @@ byId('fab-create-group').onclick = () => {
     renderChatList();
     alert('✅ Группа создана и приглашения отправлены');
   };
-  function addToContacts(id, name, avatarKey) {
-    db.contacts[id] = { name: name || 'User', avatarKey };
+  function addToContacts(id, name) {
+    const avatarStorage = db.network[id]?.avatarStorage || null;
+    db.contacts[id] = { name: name || 'User', avatarStorage };
     saveDB();
     renderContacts();
-    alert('✅ Контакт добавлен: ' + name);
+    alert('Контакт добавлен: ' + name);
   }
 // --- RENDERING LISTS ---
   function renderChatList() {
@@ -989,7 +993,7 @@ byId('fab-create-group').onclick = () => {
       const u = db.network[id];
       const isContact = !!db.contacts[id];
       let avatarUrl = '';
-      if (u.avatarKey) avatarUrl = await idbUrlFromKey(u.avatarKey);
+      if (u.avatarStorage) avatarUrl = await storageUrlFromAvatar(u.avatarStorage);
       const rssiBar = (u.rssi || 0) > -70 ? '█' : '▄';
       list.innerHTML += `
         <div class="list-item">
@@ -1001,7 +1005,7 @@ byId('fab-create-group').onclick = () => {
               <span class="badge">SNR: ${u.snr ?? '-'}</span>
             </div>
           </div>
-          ${!isContact ? `<button class="item-action" onclick="addToContacts('${id}','${(u.name || 'User').replace(/'/g, "\\'")}', db.network['${id}'].avatarKey)">➕</button>` : ''}
+          ${!isContact ? `<button class="item-action" onclick="addToContacts('${id}','${(u.name || 'User').replace(/'/g, "\\'")}')">➕</button>` : ''}
         </div>`;
     }
   }
@@ -1015,7 +1019,7 @@ byId('fab-create-group').onclick = () => {
     for (const id of Object.keys(db.contacts)) {
       const u = db.contacts[id];
       let avatarUrl = '';
-      if (u.avatarKey) avatarUrl = await idbUrlFromKey(u.avatarKey);
+      if (u.avatarStorage) avatarUrl = await storageUrlFromAvatar(u.avatarStorage);
       const isOnline = !!db.network[id];
       const onlineIndicator = isOnline ? '🟢' : '⚫';
       list.innerHTML += `<div class="list-item" onclick="openChat('${id}')">
@@ -1308,15 +1312,16 @@ byId('clear-data').onclick = async () => {
       // Clear local browser data as well
       try {
         if (idb) {
-          await idb.clear('chats');
-          await idb.clear('avatars');
+          const txChats = idb.transaction(STORE_CHATS, 'readwrite');
+          txChats.objectStore(STORE_CHATS).clear();
+          const txAvatars = idb.transaction(STORE_AVATARS, 'readwrite');
+          txAvatars.objectStore(STORE_AVATARS).clear();
         }
         if (cacheAPI) {
-          await cacheAPI.delete(CACHE_NAME);
+          await caches.delete(CACHE_NAME);
         }
         if (webSQL) {
           webSQL.transaction(tx => {
-            tx.executeSql('DELETE FROM chats');
             tx.executeSql('DELETE FROM avatars');
           });
         }
@@ -1324,8 +1329,8 @@ byId('clear-data').onclick = async () => {
         db.contacts = {};
         db.groups = {};
         db.me = { name: 'User', avatarStorage: null };
-        updateChatList();
-        updateContactsList();
+        renderChatList();
+        renderContacts();
       } catch (e) {
         console.log('Local data clear error (non-critical):', e);
       }
@@ -1467,11 +1472,11 @@ function saveInterfaceSettings() {
     localStorage.setItem(INTERFACE_SETTINGS_KEY, JSON.stringify(settings));
     applyInterfaceSettings(settings);
 
-    showStatus('interface-status', '✅ Настройки сохранены', 'success');
+    showSettingsStatus('interface-status', 'Настройки сохранены', 'success');
     return true;
   } catch (e) {
     console.error('Save interface settings error:', e);
-    showStatus('interface-status', '❌ Ошибка сохранения', 'error');
+    showSettingsStatus('interface-status', 'Ошибка сохранения', 'error');
     return false;
   }
 }
@@ -1509,7 +1514,7 @@ function resetInterfaceSettings() {
     showTemperature: true
   });
 
-  showStatus('interface-status', '🔄 Настройки сброшены', 'info');
+  showSettingsStatus('interface-status', 'Настройки сброшены', 'info');
 }
 
 // Event listeners for interface settings
@@ -1566,6 +1571,16 @@ if (byId('tab-system')) {
       showOtaStatus('❌ Ошибка сети: ' + e.message, 'error');
     }
   };
+
+  function showSettingsStatus(elementId, msg, type) {
+    const el = byId(elementId);
+    if (!el) return;
+    el.textContent = msg;
+    el.style.display = 'block';
+    el.style.background = type === 'success' ? 'rgba(76, 175, 80, 0.2)' : type === 'error' ? 'rgba(255, 68, 68, 0.2)' : 'rgba(255, 165, 0, 0.2)';
+    el.style.color = type === 'success' ? '#4caf50' : type === 'error' ? '#ff4444' : '#ffa500';
+    setTimeout(() => { el.style.display = 'none'; }, 3000);
+  }
 
   // Modern notification system
   function showNotification(message, type = 'info', duration = 3000) {

@@ -1,7 +1,5 @@
 #include "config_manager.h"
 
-#define JSON_CAP 1024
-
 LoRaConfig lcfg;
 NetworkStats stats;
 
@@ -12,12 +10,12 @@ bool loadConfig() {
   File file = LittleFS.open("/config.json", "r");
   if (!file) return false;
 
-  StaticJsonDocument<JSON_CAP> doc;
+  JsonDocument doc;
   DeserializationError err = deserializeJson(doc, file);
   file.close();
 
   if (err) {
-    Serial.println("[CONFIG] JSON parse error");
+    Serial.printf("[CONFIG] JSON parse error: %s\n", err.c_str());
     return false;
   }
 
@@ -29,8 +27,8 @@ bool loadConfig() {
   lcfg.syncWord = doc["sync"] | DEFAULT_LORA_SYNC_WORD;
   lcfg.power = doc["pwr"] | DEFAULT_LORA_PWR;
 
-  if (doc.containsKey("token")) lcfg.adminToken = String((const char*)doc["token"]);
-  if (doc.containsKey("name")) lcfg.deviceName = String((const char*)doc["name"]);
+  if (doc["token"].is<const char*>()) lcfg.adminToken = String((const char*)doc["token"]);
+  if (doc["name"].is<const char*>()) lcfg.deviceName = String((const char*)doc["name"]);
 
   // Загрузка статистики
   stats.txPackets = doc["stats"]["tx"] | 0;
@@ -43,7 +41,7 @@ bool loadConfig() {
 
 // --- Сохранение конфигурации ---
 bool saveConfig() {
-  StaticJsonDocument<JSON_CAP> doc;
+  JsonDocument doc;
 
   // Сохранение LoRa настроек
   doc["freq"] = lcfg.freq;
